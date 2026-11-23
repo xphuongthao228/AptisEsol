@@ -563,23 +563,28 @@ function apiExamTestToCard(item: Test): MockCard | null {
   };
 }
 
+function examTestCards(items: Test[]) {
+  return items.map(apiExamTestToCard).filter((card): card is MockCard => Boolean(card));
+}
+
+function needsWritingQuestions(card: MockCard) {
+  return card.skill === 'WRITING' && Boolean(card.practiceTestId) && card.ready;
+}
+
+async function expandWritingExamCard(card: MockCard, signal?: AbortSignal) {
+  try {
+    const rows = await unwrap<Question[]>(api.get(`/questions?testId=${card.practiceTestId}`, { signal }));
+    return writingExamCardsFromQuestions(card, rows);
+  } catch {
+    return [card];
+  }
+}
+
 async function apiExamTestsToCards(items: Test[]) {
-  const baseCards = items
-    .map(apiExamTestToCard)
-    .filter((card): card is MockCard => Boolean(card));
-  const cards = await Promise.all(items.map(async (item) => {
-    const card = apiExamTestToCard(item);
-    if (!card) return [];
-    if (card.skill !== 'WRITING' || !card.practiceTestId || !card.ready) return [card];
-
-    try {
-      const rows = await unwrap<Question[]>(api.get(`/questions?testId=${card.practiceTestId}`));
-      return writingExamCardsFromQuestions(card, rows);
-    } catch {
-      return [card];
-    }
-  }));
-
+  const baseCards = examTestCards(items);
+  const cards = await Promise.all(baseCards.map((card) =>
+    needsWritingQuestions(card) ? expandWritingExamCard(card) : [card]
+  ));
   return [...createFullExamCards(baseCards), ...cards.flat()];
 }
 
@@ -5506,38 +5511,44 @@ function MockSelect({ selectedSkill, onSkillChange, onOpenSpeaking, onOpenReadin
   }, [authenticated, historyUserId, reloadIndex]);
 
   useEffect(() => {
-    let cancelled = false;
-    let requestVersion = 0;
-    const reloadAdminCards = () => {
-      const version = ++requestVersion;
+    let request: AbortController | undefined;
+    const reloadAdminCards = async () => {
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      let uploadedCards: MockCard[] = [];
+      let examCards: MockCard[] = [];
+      const publishCards = () => {
+        if (!signal.aborted) setAdminCards(buildImportedMockCards([...uploadedCards, ...examCards]));
+      };
+
+      setAdminCards([]);
+      setPracticeTests([]);
       setCardsLoading(true);
       setCardsError(false);
-      Promise.all([
-        unwrap<ApiMockTest[]>(api.get('/mock-tests')),
-        unwrap<Test[]>(api.get('/tests')).catch(() => [])
-      ])
-        .then(async ([mockTests, tests]) => {
-          const uploadedMockCards = mockTests.map(apiMockTestToCard).filter((card): card is MockCard => Boolean(card));
-          const examCards = await apiExamTestsToCards(tests);
-          const localCards: MockCard[] = [];
-          const cards = buildImportedMockCards([...uploadedMockCards, ...examCards, ...localCards]);
-          if (!cancelled && version === requestVersion) {
-            setAdminCards(cards);
-            setPracticeTests(tests.filter(isPracticeSourceTest));
-            setCardsError(false);
-          }
+      const results = await Promise.allSettled([
+        unwrap<ApiMockTest[]>(api.get('/mock-tests', { signal })).then((tests) => {
+          if (signal.aborted) return;
+          uploadedCards = tests.map(apiMockTestToCard).filter((card): card is MockCard => Boolean(card));
+          publishCards();
+        }),
+        unwrap<Test[]>(api.get('/tests', { signal })).then(async (tests) => {
+          if (signal.aborted) return;
+          const baseCards = examTestCards(tests);
+          const writingCards = baseCards.filter(needsWritingQuestions);
+          examCards = [...createFullExamCards(baseCards), ...baseCards.filter((card) => !needsWritingQuestions(card))];
+          setPracticeTests(tests.filter(isPracticeSourceTest));
+          publishCards();
+
+          const expandedCards = await Promise.all(writingCards.map((card) => expandWritingExamCard(card, signal)));
+          examCards = [...examCards, ...expandedCards.flat()];
+          publishCards();
         })
-        .catch(() => {
-          if (!cancelled && version === requestVersion) {
-            setAdminCards([]);
-            setPracticeTests([]);
-            setCardsError(true);
-            toast.error('Không tải được danh sách đề. Vui lòng tải lại trang.');
-          }
-        })
-        .finally(() => {
-          if (!cancelled && version === requestVersion) setCardsLoading(false);
-        });
+      ]);
+
+      if (signal.aborted) return;
+      setCardsError(results.some((result) => result.status === 'rejected'));
+      setCardsLoading(false);
     };
     const onMockStorageChange = (event: StorageEvent) => {
       if (event.key === 'aptis-admin-mock-tests' || event.key === 'aptis-admin-mock-tests-featured') {
@@ -5548,7 +5559,7 @@ function MockSelect({ selectedSkill, onSkillChange, onOpenSpeaking, onOpenReadin
     window.addEventListener('storage', onMockStorageChange);
     window.addEventListener('aptis-admin-mock-tests-updated', reloadAdminCards);
     return () => {
-      cancelled = true;
+      request?.abort();
       window.removeEventListener('storage', onMockStorageChange);
       window.removeEventListener('aptis-admin-mock-tests-updated', reloadAdminCards);
     };
@@ -5607,11 +5618,11 @@ function MockSelect({ selectedSkill, onSkillChange, onOpenSpeaking, onOpenReadin
     }, 250);
   }
 
-  if (cardsLoading) {
+  if (cardsLoading && adminCards.length === 0) {
     return <MockListLoading checkingAccess={accessLoading} />;
   }
 
-  if (cardsError) {
+  if (cardsError && adminCards.length === 0) {
     return (
       <div className="p-10 text-center" role="alert">
         <p className="font-semibold text-red-700">Chưa tải được danh sách đề. Vui lòng thử lại sau.</p>
@@ -5717,6 +5728,13 @@ function MockSelect({ selectedSkill, onSkillChange, onOpenSpeaking, onOpenReadin
         {historyError && <p className="w-full text-sm text-red-700" role="alert">Chưa tải được lịch sử làm bài. <button type="button" className="font-bold underline" onClick={() => setReloadIndex(value => value + 1)}>Thử lại</button></p>}
       </div>
 
+      {cardsLoading && <p className="mt-4 text-sm text-slate-600" role="status">Đang tải thêm đề thi thử…</p>}
+      {cardsError && (
+        <p className="mt-4 text-sm text-red-700" role="alert">
+          Một phần danh sách đề chưa tải được.{' '}
+          <button type="button" className="font-bold underline" onClick={() => setReloadIndex(value => value + 1)}>Thử lại</button>
+        </p>
+      )}
       <div className="mock-selection-results mt-7 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {visibleCards.map((card, index) => (
           <MockSkillCard
@@ -5733,7 +5751,7 @@ function MockSelect({ selectedSkill, onSkillChange, onOpenSpeaking, onOpenReadin
           />
         ))}
       </div>
-      {visibleCards.length === 0 && (
+      {visibleCards.length === 0 && !cardsLoading && (
         <div className="mt-7 rounded-2xl border border-dashed border-brand-100 bg-white p-8 text-center text-sm font-bold text-slate-600">
           Không có đề phù hợp với bộ lọc đã chọn.
         </div>
