@@ -1088,20 +1088,19 @@ function StatsBanner() {
   );
   const formatCount = (value: number | undefined, fallback: string) =>
     value != null && Number.isFinite(value) && value > 0 ? value.toLocaleString('vi-VN') : fallback;
-  const updatedDate = data?.contentUpdatedAt?.split('T')[0].split('-').reverse().join('/');
   const stats = [
     [formatCount(data?.practiceSets, '120+'), 'Bộ luyện Aptis'],
     [formatCount(data?.students, '850+'), 'Tài khoản học viên'],
     [formatCount(data?.completedTests, '18K+'), 'Bài đã hoàn thành'],
-    [updatedDate || '24h', 'Cập nhật nội dung']
+    [null, 'Cập nhật nội dung']
   ];
   return (
     <section aria-busy={loading} title={error ?? undefined} className="dashboard-stats-banner overflow-hidden rounded-[20px] bg-[linear-gradient(135deg,#a50f15_0%,#d71920_55%,#ffde00_100%)] px-4 py-12 text-white sm:px-6 lg:px-10">
       <div className="mx-auto grid max-w-[1280px] grid-cols-2 gap-4 text-center md:grid-cols-4 md:divide-x md:divide-white/20">
         {stats.map(([value, label]) => (
-          <div className="p-3" key={label}>
-            <p className={`${label === 'Cập nhật nội dung' && updatedDate ? 'text-2xl sm:text-3xl' : 'text-4xl sm:text-5xl'} font-extrabold text-white`}>{value}</p>
-            <p className="mt-2 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-100">{label}</p>
+          <div className="flex flex-col justify-center p-3" key={label}>
+            {value && <p className="mb-2 text-4xl font-extrabold text-white sm:text-5xl">{value}</p>}
+            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-brand-100">{label}</p>
           </div>
         ))}
       </div>

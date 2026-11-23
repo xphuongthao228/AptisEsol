@@ -290,8 +290,8 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
   .student-shell .dashboard-stats-banner { width: 100%; max-width: 100%; padding: 28px 12px; }
   .dashboard-stats-banner > div { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 8px; }
   .dashboard-stats-banner > div > div { min-width: 0; padding: 8px 4px; }
-  .dashboard-stats-banner p:first-child { font-size: 32px; line-height: 1.2; }
-  .dashboard-stats-banner p + p { font-size: 10px; line-height: 1.5; letter-spacing: .1em; overflow-wrap: normal; }
+  .dashboard-stats-banner p:not(:last-child) { font-size: 32px; line-height: 1.2; }
+  .dashboard-stats-banner p:last-child { font-size: 10px; line-height: 1.5; letter-spacing: .1em; overflow-wrap: normal; }
   .student-shell .dashboard-page .dashboard-feature-section h2 { max-width: 100%; font-size: 22px; line-height: 1.35; }
   .student-shell .dashboard-hero { min-height: 0; padding: 24px 14px 30px; background: #fff8f2; }
   .student-shell .dashboard-hero-media { padding: 0; }
