@@ -3655,7 +3655,10 @@ export function MockTests() {
         setSelectedMockCard(hydratedCard);
         setSelectedSkill((hydratedCard ?? card).skill);
       } catch {
-        if (!cancelled) toast.error('Không tải được đề đã import.');
+        if (!cancelled) {
+          toast.error('Không tải được đề đã import.');
+          if (screen === 'writingInstructions' || screen === 'writingPart') setScreen('select');
+        }
       } finally {
         if (!cancelled) setSelectedMockCardLoading(false);
       }
@@ -3718,7 +3721,7 @@ export function MockTests() {
   }, [listeningSeconds, screen, selectedMockCardLoading, activeListeningCard]);
 
   useEffect(() => {
-    if (screen !== 'writingPart') return;
+    if (screen !== 'writingPart' || !selectedMockCard || selectedMockCardLoading) return;
     if (writingSeconds <= 0) {
       void submitWritingForAi(isFullMock ? 'fullResult' : undefined);
       return;
@@ -3729,7 +3732,7 @@ export function MockTests() {
     }, 1000);
 
     return () => window.clearInterval(intervalId);
-  }, [screen, writingSeconds]);
+  }, [screen, selectedMockCard, selectedMockCardLoading, writingSeconds]);
 
   useEffect(() => {
     if (screen !== 'grammarQuestion') return;
@@ -4562,6 +4565,7 @@ export function MockTests() {
   const activeGrammarQuestions = useMemo(() => grammarQuestionsFromCard(activeGrammarCard), [activeGrammarCard]);
   const grammarSummary = scoreGrammarAnswers(grammarAnswers, activeGrammarQuestions);
   const activeWritingParts = useMemo(() => writingPartsFromCard(activeWritingCard), [activeWritingCard]);
+  const writingTestLoading = !selectedMockCard || selectedMockCardLoading;
   const fullTotalScore = clampScore50(readingSummary.score) + clampScore50(listeningSummary.score) + clampScore50(speakingScore?.overallScore ?? 0) + clampScore50(writingScore?.overallScore ?? 0);
   const questionListItems = buildCurrentQuestionListItems();
   const savedResultKeyRef = useRef('');
@@ -4957,7 +4961,9 @@ export function MockTests() {
             />
           )}
           {screen === 'writingInstructions' && <WritingInstructions />}
-          {screen === 'writingPart' && (
+          {screen === 'writingPart' && (writingTestLoading ? (
+            <main role="status" className="p-10 text-center text-slate-600">Đang tải đề Writing…</main>
+          ) : (
             <WritingPart
               key={writingPartIndex}
               answer={writingAnswers[writingPartIndex] ?? ''}
@@ -4975,7 +4981,7 @@ export function MockTests() {
               onShortAnswer={(index, answer) => setWritingShortAnswers((currentAnswers) => ({ ...currentAnswers, [index]: answer }))}
               onThreeAnswer={(index, answer) => setWritingThreeAnswers((currentAnswers) => ({ ...currentAnswers, [index]: answer }))}
             />
-          )}
+          ))}
           {screen === 'writingResult' && (
             <WritingCheckingResult
               error={writingScoreError}
@@ -5203,6 +5209,7 @@ export function MockTests() {
           )}
           {screen === 'writingInstructions' && (
             <ReadingFooter onExit={requestAssessmentExit}
+              nextDisabled={writingTestLoading}
               onPrevious={requestAssessmentExit}
               onNext={() => {
                 setWritingPartIndex(0);
@@ -5246,8 +5253,8 @@ export function MockTests() {
           {screen === 'writingPart' && (
             <ReadingFooter onExit={requestAssessmentExit}
               answerOpen={answerRevealOpen}
-              nextDisabled={writingScoreLoading}
-              showAnswer
+              nextDisabled={writingTestLoading || writingScoreLoading}
+              showAnswer={!writingTestLoading}
               onToggleAnswer={() => setAnswerRevealOpen((value) => !value)}
               nextLabel={writingPartIndex === activeWritingParts.length - 1 ? writingScoreLoading ? 'Scoring...' : 'Submit' : 'Next'}
               onPrevious={() => {
