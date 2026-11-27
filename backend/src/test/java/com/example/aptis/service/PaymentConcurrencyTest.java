@@ -112,6 +112,29 @@ class PaymentConcurrencyTest {
         assertEquals(1, referrals.mine(owner.getEmail()).commissionOrders());
     }
 
+    @Test
+    void commissionTierIncludesTheNewBuyerAndCountsRenewalsOnlyOnce() throws Exception {
+        User owner = user();
+        String code = referrals.mine(owner.getEmail()).code();
+        var request = new PaymentDtos.CreateRenewalPaymentRequest("Test", "Week", 7, 38000, code);
+        User firstBuyer = user();
+        for (int purchase = 1; purchase <= 16; purchase++) {
+            User buyer = purchase <= 2 ? firstBuyer : user();
+            var order = payments.createRenewalPayment(buyer.getEmail(), request);
+            payments.handleSepayWebhook(webhook(order.paymentCode()), null, "test-secret", null);
+
+            int buyerCount = Math.max(1, purchase - 1);
+            int expectedRate = buyerCount < 7 ? 5 : buyerCount < 14 ? 10 : 15;
+            var info = referrals.mine(owner.getEmail());
+            assertEquals(buyerCount, info.referredBuyers());
+            assertEquals(expectedRate, info.commissionPercent());
+            var entry = info.recentCommissions().stream()
+                    .filter(item -> item.orderId().equals(order.id())).findFirst().orElseThrow();
+            assertEquals(expectedRate, entry.ratePercent());
+            assertEquals(38000 * expectedRate / 100, entry.amount());
+        }
+    }
+
     @Autowired UserRepository users;
     @Autowired com.example.aptis.repository.DiscountCodeRepository discounts;
     @Autowired com.example.aptis.repository.PaymentOrderRepository orders;

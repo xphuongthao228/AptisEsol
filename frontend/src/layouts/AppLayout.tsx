@@ -62,6 +62,8 @@ const studentLinks: LayoutLink[] = [
 ];
 
 const studentMoreLinks: LayoutLink[] = [
+  { to: '/app/exam-strategy', label: 'Chiến thuật ôn thi', icon: GraduationCap },
+  { to: '/app/exam-services', label: 'Đăng ký thi & Tra điểm', icon: CalendarPlus },
   { to: '/app/vocabulary', label: 'Từ vựng', icon: BookOpen },
   { to: '/learning-materials', label: 'Tài liệu học tập', icon: BookOpen },
   { to: '/app/referral', label: 'Mã giới thiệu', icon: UserPlus },
@@ -356,7 +358,7 @@ export function AppLayout() {
                   <ChevronDown size={15} className={`transition-transform ${moreMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {moreMenuOpen && (
-                  <div className="more-menu-panel absolute right-0 top-full z-50 mt-3 grid w-56 gap-1 rounded-xl border border-brand-100 bg-white p-2 shadow-lift">
+                  <div className="more-menu-panel absolute right-0 top-full z-50 mt-3 grid max-h-[calc(100dvh-5rem)] w-56 gap-1 overflow-y-auto rounded-xl border border-brand-100 bg-white p-2 shadow-lift">
                     {moreLinks.map((link) => (
                       <TopMoreNavLink key={link.to} link={link} onClick={() => setMoreMenuOpen(false)} />
                     ))}

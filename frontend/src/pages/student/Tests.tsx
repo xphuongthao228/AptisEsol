@@ -829,7 +829,7 @@ function QuestionLoadingState({ skillTitle, part }: { skillTitle: string; part: 
   );
 }
 
-function normalizeSkill(skillName: string): SkillType | '' {
+export function normalizeSkill(skillName: string): SkillType | '' {
   const value = removeVietnameseMarks(skillName).toUpperCase();
   if (value.includes('LISTENING') || value.includes('NGHE')) return 'LISTENING';
   if (value.includes('SPEAKING') || value.includes('NOI')) return 'SPEAKING';

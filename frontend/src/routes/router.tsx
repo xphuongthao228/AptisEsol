@@ -31,6 +31,8 @@ const AdminWritingBank = lazy(() => import('../pages/admin/AdminWritingBank').th
 const Dashboard = lazy(() => import('../pages/student/Dashboard').then((module) => ({ default: module.Dashboard })));
 const AiPracticeDashboard = lazy(() => import('../pages/student/AiPracticeDashboard').then((module) => ({ default: module.AiPracticeDashboard })));
 const Contact = lazy(() => import('../pages/student/Contact').then((module) => ({ default: module.Contact })));
+const ExamServices = lazy(() => import('../pages/student/ExamServices').then((module) => ({ default: module.ExamServices })));
+const ExamStrategy = lazy(() => import('../pages/student/ExamStrategy').then((module) => ({ default: module.ExamStrategy })));
 const Donate = lazy(() => import('../pages/student/Donate').then((module) => ({ default: module.Donate })));
 const ExamHistory = lazy(() => import('../pages/student/ExamHistory').then((module) => ({ default: module.ExamHistory })));
 const Leaderboard = lazy(() => import('../pages/student/Leaderboard').then((module) => ({ default: module.Leaderboard })));
@@ -68,6 +70,7 @@ export const router = createBrowserRouter([
     { index: true, element: <Navigate to="/" replace /> },
     { path: 'ai-practice', element: <AiPracticeDashboard /> },
     { path: 'lessons', element: <Lessons /> },
+    { path: 'exam-strategy', element: <ExamStrategy /> },
     { path: 'leaderboard', element: <Leaderboard /> },
     { path: 'lessons/:skillType', element: <Lessons /> },
     { path: 'lessons/:skillType/:tipSlug', element: <Lessons /> },
@@ -99,6 +102,7 @@ export const router = createBrowserRouter([
     ] },
     { path: 'donate', element: <Donate /> },
     { path: 'contact', element: <Contact /> },
+    { path: 'exam-services', element: <ExamServices /> },
     {
       element: <ProtectedRoute role="STUDENT" />,
       children: [

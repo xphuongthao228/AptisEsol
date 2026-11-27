@@ -31,9 +31,9 @@ export function CommissionRoadmap({ referredBuyers }: { referredBuyers: number |
         </g>)}
       </svg>
       {[
-        { range: '0–7', percent: '5%' },
-        { range: '7–14', percent: '10%' },
-        { range: '14–20', percent: '15%' },
+        { range: '0–6', percent: '5%' },
+        { range: '7–13', percent: '10%' },
+        { range: '14+', percent: '15%' },
       ].map(({ range, percent }, index) => <div key={range} className={`commission-roadmap-stop commission-roadmap-stop-${index}`}>
         <div className="commission-roadmap-badge"><span aria-hidden="true" className="commission-roadmap-sparks" />{percent}</div>
         <p>{range} bạn mua</p>

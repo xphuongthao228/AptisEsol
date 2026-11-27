@@ -17,7 +17,7 @@ type ReferralData = {
   availableCommission?: unknown;
   pendingWithdrawal?: unknown;
   minimumWithdrawal?: unknown;
-  recentCommissions?: Array<{ id: number; orderId: number; packageLabel: string; baseAmount: unknown; amount: unknown; createdAt?: string }>;
+  recentCommissions?: Array<{ id: number; orderId: number; packageLabel: string; baseAmount: unknown; amount: unknown; ratePercent?: number; createdAt?: string }>;
 };
 
 function numberOrNull(value: unknown): number | null {
@@ -37,7 +37,7 @@ export function Referral() {
   const total = numberOrNull(data?.totalCommission);
   const orders = numberOrNull(data?.commissionOrders);
   const discountPercent = 5;
-  const commissionPercent = 5;
+  const commissionPercent = numberOrNull(data?.commissionPercent);
   const entries = Array.isArray(data?.recentCommissions) ? data.recentCommissions : [];
   const hasStatistics = total !== null && orders !== null;
   const [withdrawalOpen, setWithdrawalOpen] = useState(false);
@@ -58,7 +58,7 @@ export function Referral() {
         <div className="flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600"><UserPlus size={25} /></span><div><p className="text-xs font-extrabold uppercase tracking-widest text-brand-600">Cùng học Aptis Lingo</p><h1 className="mt-1 text-2xl font-extrabold text-navy sm:text-3xl">Mã giới thiệu</h1></div></div>
         <button type="button" onClick={reload} disabled={loading} className="btn-secondary h-10 px-4 text-sm disabled:opacity-50"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} />Cập nhật</button>
       </div>
-      <p className="mt-5 max-w-2xl text-sm leading-7 text-slate-600">Chia sẻ mã của bạn để người mua được giảm {discountPercent}%. Bạn nhận hoa hồng {commissionPercent}% giá trị đơn sau giảm giá khi thanh toán thành công.</p>
+      <p className="mt-5 max-w-2xl text-sm leading-7 text-slate-600">Chia sẻ mã của bạn để người mua được giảm {discountPercent}%. Hoa hồng được tính trên giá trị đơn sau giảm giá.{commissionPercent !== null && <> Mức hiện tại của bạn là <strong>{commissionPercent}%</strong>.</>}</p>
     </section>
 
     {error ? <section role="alert" className="rounded-2xl border border-red-100 bg-white p-6 text-center"><p className="text-sm text-slate-600">Chưa tải được mã giới thiệu và hoa hồng. Vui lòng thử lại.</p><button type="button" onClick={reload} className="btn-primary mt-4">Thử lại</button></section>
@@ -89,14 +89,14 @@ export function Referral() {
         <div className="mt-5 grid gap-5 sm:grid-cols-3">{[
           { icon: Copy, title: '1. Chia sẻ mã', description: 'Sao chép mã giới thiệu và gửi cho bạn bè.' },
           { icon: Gift, title: `2. Người mua giảm ${discountPercent}%`, description: 'Người mua nhập mã và áp dụng khi tạo đơn thanh toán.' },
-          { icon: CheckCircle2, title: `3. Nhận hoa hồng ${commissionPercent}%`, description: 'Hoa hồng được ghi nhận sau khi đơn thanh toán thành công.' }
+          { icon: CheckCircle2, title: '3. Nhận hoa hồng', description: 'Bậc hoa hồng được xác định khi đơn thanh toán thành công. Mỗi người mua chỉ được tính một lần vào số lượt giới thiệu.' }
         ].map(({ icon: Icon, title, description }) => <article key={title}><Icon size={22} className="text-brand-600" /><h3 className="mt-3 text-sm font-extrabold text-navy">{title}</h3><p className="mt-2 text-sm leading-6 text-slate-500">{description}</p></article>)}</div>
         <p className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm font-semibold leading-7 text-amber-950"><span className="font-extrabold">Lưu ý: </span>Có thể dùng mã cho nhiều lần mua hoặc gia hạn. Mỗi đơn chỉ áp dụng một mã ưu đãi hoặc giới thiệu. Không được sử dụng mã của chính mình.</p>
       </section>
 
       <section className="overflow-hidden rounded-3xl border border-brand-100 bg-white p-5 shadow-soft sm:p-7">
         <h2 className="text-lg font-extrabold text-navy">Hoa hồng gần đây</h2><p className="mt-1 text-xs text-slate-500">10 đơn gần nhất được ghi nhận hoa hồng</p>
-        {entries.length ? <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm"><thead><tr className="border-b border-brand-100 text-xs text-slate-500"><th className="py-3 pr-4">Đơn thanh toán</th><th className="py-3 pr-4">Gói học</th><th className="py-3 pr-4 text-right">Giá trị sau giảm</th><th className="py-3 text-right">Hoa hồng</th></tr></thead><tbody>{entries.map(item => <tr key={item.id} className="border-b border-slate-100 last:border-0"><td className="py-4 pr-4 font-bold text-navy">#{item.orderId}</td><td className="py-4 pr-4 text-slate-600">{item.packageLabel}</td><td className="py-4 pr-4 text-right text-slate-600">{money(item.baseAmount)}</td><td className="py-4 text-right font-extrabold text-emerald-600">{numberOrNull(item.amount) === null ? '—' : `+${money(item.amount)}`}</td></tr>)}</tbody></table></div> : <p className="mt-5 rounded-2xl bg-slate-50 px-4 py-7 text-center text-sm text-slate-500">{hasStatistics ? 'Chưa có hoa hồng được ghi nhận. Chia sẻ mã của bạn để bắt đầu.' : 'Chưa tải được lịch sử hoa hồng.'}</p>}
+        {entries.length ? <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm"><thead><tr className="border-b border-brand-100 text-xs text-slate-500"><th className="py-3 pr-4">Đơn thanh toán</th><th className="py-3 pr-4">Gói học</th><th className="py-3 pr-4 text-right">Giá trị sau giảm</th><th className="py-3 text-right">Hoa hồng</th></tr></thead><tbody>{entries.map(item => <tr key={item.id} className="border-b border-slate-100 last:border-0"><td className="py-4 pr-4 font-bold text-navy">#{item.orderId}</td><td className="py-4 pr-4 text-slate-600">{item.packageLabel}</td><td className="py-4 pr-4 text-right text-slate-600">{money(item.baseAmount)}</td><td className="py-4 text-right font-extrabold text-emerald-600">{numberOrNull(item.amount) === null ? '—' : `+${money(item.amount)}`}{typeof item.ratePercent === 'number' && <span className="ml-2 text-xs text-slate-500">({item.ratePercent}%)</span>}</td></tr>)}</tbody></table></div> : <p className="mt-5 rounded-2xl bg-slate-50 px-4 py-7 text-center text-sm text-slate-500">{hasStatistics ? 'Chưa có hoa hồng được ghi nhận. Chia sẻ mã của bạn để bắt đầu.' : 'Chưa tải được lịch sử hoa hồng.'}</p>}
       </section>
       <details className="group rounded-3xl border border-brand-100 bg-white shadow-soft" aria-labelledby="referral-rules-title">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-3xl p-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600 sm:p-7 [&::-webkit-details-marker]:hidden">

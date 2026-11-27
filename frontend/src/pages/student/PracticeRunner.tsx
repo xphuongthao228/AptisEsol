@@ -2053,7 +2053,7 @@ function buildListeningExamReview(test: Test | null, questions: Question[], answ
           questionNo: stripLeadingIndex(String(row || rowIndex + 1)),
           yourAnswer,
           correctAnswer,
-          correct: Boolean(correctAnswer) && sameAnswer(yourAnswer, correctAnswer)
+          correct: Boolean(correctAnswer) && sameListeningMatchAnswer(data.template, yourAnswer, correctAnswer)
         });
       });
     }
@@ -2169,6 +2169,16 @@ function parseSavedAnswer(value?: string) {
 
 function sameAnswer(first: string, second: string) {
   return first.trim().toLowerCase() === second.trim().toLowerCase();
+}
+
+function sameListeningMatchAnswer(template: string, selected: string, correct: string) {
+  if (template === 'LISTENING_PEOPLE_MATCH') {
+    // The Reading topic has used both verb forms for the same option.
+    const normalize = (value: string) => value.trim().toLowerCase()
+      .replace(/^reads while travelling to school$/, 'read while travelling to school');
+    return sameAnswer(normalize(selected), normalize(correct));
+  }
+  return sameAnswer(selected, correct);
 }
 
 function ListeningExamReviewModal({ review, activeGroup, onGroupChange, onClose }: {
@@ -3419,7 +3429,10 @@ function evaluateTemplateAnswer(data: TemplateData | null, value: string) {
     return correctAnswers.every((answer, index) => saved[`grammar${index}`] === answer);
   }
   if (!data?.correctAnswers.length) return null;
-  return data.correctAnswers.every((answer: string, index: number) => saved[`r${index}`] === answer);
+  return data.correctAnswers.every((answer: string, index: number) => {
+    const selected = saved[`r${index}`];
+    return Boolean(selected) && sameListeningMatchAnswer(data.template, selected, answer);
+  });
 }
 
 function isSelfCheckingTemplate(data: TemplateData | null) {
@@ -3717,16 +3730,17 @@ function AptisTemplateContent({ data, questionId, currentNumber, totalQuestions,
             {(rows ?? []).map((row: string, index: number) => {
               const selected = saved[`r${index}`] ?? '';
               const correct = data.correctAnswers?.[index] ?? '';
+              const isCorrect = sameListeningMatchAnswer(data.template, selected, correct);
               const status = revealAnswers && correct
-                ? selected === correct ? 'correct' : selected ? 'wrong' : 'answer'
+                ? isCorrect ? 'correct' : selected ? 'wrong' : 'answer'
                 : undefined;
               return (
                 <div className={`practice-listening-row grid items-center gap-3 rounded-md px-3 py-2 transition ${revealAnswers && correct ? 'bg-white/60' : ''} ${data.template === 'LISTENING_PEOPLE_MATCH' ? `grid-cols-[96px_minmax(0,1fr)] ${revealAnswers && correct ? 'md:grid-cols-[96px_minmax(0,1fr)_minmax(210px,auto)]' : ''}` : 'md:grid-cols-[minmax(360px,1fr)_280px_210px]'}`} key={row}>
                   <span className="text-[15px] leading-6">{data.template === 'LISTENING_PEOPLE_MATCH' ? row : `${index + 1}. ${stripLeadingIndex(row)}`}</span>
                   <TemplateSelect value={selected} options={data.options ?? []} onChange={(next) => setAnswer(`r${index}`, next)} wide={data.template === 'LISTENING_PEOPLE_MATCH'} status={status} />
                   {revealAnswers && correct && (
-                    <div className={`rounded-lg px-3 py-2 text-xs font-extrabold ${data.template === 'LISTENING_PEOPLE_MATCH' ? 'col-span-2 md:col-span-1' : ''} ${selected === correct ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                      {selected === correct ? 'Đúng' : 'Sai'} · {correct}
+                    <div className={`rounded-lg px-3 py-2 text-xs font-extrabold ${data.template === 'LISTENING_PEOPLE_MATCH' ? 'col-span-2 md:col-span-1' : ''} ${isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                      {isCorrect ? 'Đúng' : 'Sai'} · {correct}
                     </div>
                   )}
                 </div>
@@ -4591,8 +4605,11 @@ const SPEAKING_TOPICS = [
   { label: 'Cảm xúc và trải nghiệm', pattern: /\b(feel(?:ing|ings)?|felt|laughed|news|help(?:ed|ing)?|afraid|surpris\w*|decisions?|options?)\b/i },
 ];
 
-function useSpeakingTopicFilter(questions: Record<string, any>[], partOne = false) {
+const IMPORTANT_SPEAKING_TOPICS = '__featured__';
+
+function useSpeakingTopicFilter(questions: Record<string, any>[], part?: 1 | 2) {
   const [selectedTopic, setSelectedTopic] = useState('');
+  const partOne = part === 1;
   const rules = partOne ? SPEAKING_PART1_TOPICS : SPEAKING_TOPICS;
   const questionList = questions.map((item, index) => {
     const importedTopic = String(item.topic_group ?? '').trim();
@@ -4603,6 +4620,8 @@ function useSpeakingTopicFilter(questions: Record<string, any>[], partOne = fals
         questionOrder: Number(item.question_order_in_topic) || Infinity
       };
     }
+    if (part === 2) return { item, index, topics: [], groupOrder: Infinity, questionOrder: Infinity };
+
     const prompt = partOne ? String(item.question ?? '') : [
       item.question, item.prompt, item.topic, item.question1, item.question2, item.question3,
       item.question_2, item.question_3, item.q2, item.q3, item.prompt2, item.prompt3,
@@ -4619,23 +4638,29 @@ function useSpeakingTopicFilter(questions: Record<string, any>[], partOne = fals
     }
   }
   const availableTopics = [...topicOrders].sort(([a, aOrder], [b, bOrder]) => (aOrder - bOrder) || a.localeCompare(b, 'vi'));
-  const topic = topicOrders.has(selectedTopic) ? selectedTopic : '';
-  const visibleQuestions = topic ? questionList.filter(({ topics }) => topics.includes(topic)) : questionList;
+  const importantSelected = selectedTopic === IMPORTANT_SPEAKING_TOPICS;
+  const topic = importantSelected || topicOrders.has(selectedTopic) ? selectedTopic : '';
+  const visibleQuestions = topic
+    ? questionList.filter(({ item, topics }) => importantSelected ? isFeaturedTemplateItem(item) : topics.includes(topic))
+    : questionList;
 
-  return { topic, availableTopics, visibleQuestions, setSelectedTopic };
+  return { topic, availableTopics, visibleQuestions, setSelectedTopic, importantSelected, part };
 }
 
-function SpeakingTopicFilter({ topic, availableTopics, visibleQuestions, setSelectedTopic, total }: ReturnType<typeof useSpeakingTopicFilter> & { total?: number }) {
+function SpeakingTopicFilter({ topic, availableTopics, visibleQuestions, setSelectedTopic, importantSelected, part, total }: ReturnType<typeof useSpeakingTopicFilter> & { total?: number }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <label className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-700">
         Chủ đề
         <select value={topic} onChange={(event) => setSelectedTopic(event.target.value)} className="max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal text-navy">
           <option value="">Tất cả chủ đề</option>
+          <option value={IMPORTANT_SPEAKING_TOPICS}>★ {part === 2 ? 'Các chủ đề quan trọng' : 'Câu có dấu sao'}</option>
           {availableTopics.map(([label]) => <option key={label} value={label}>{label}</option>)}
         </select>
       </label>
-      {total !== undefined && (
+      {importantSelected && !visibleQuestions.length ? (
+        <p role="status" className="text-sm text-slate-600">Chưa có câu nào được đánh dấu sao.</p>
+      ) : total !== undefined && (
         <p role="status" className="text-sm font-semibold text-slate-600">
           {topic ? `Hiển thị ${visibleQuestions.length}/${total} câu hỏi.` : `Tổng hợp ${total} câu hỏi.`}
         </p>
@@ -4652,7 +4677,7 @@ function SpeakingPart1Renderer({ data, saved, setAnswer, patchAnswers }: {
 }) {
   const [recordedAudio, setRecordedAudio] = useState<Blob | null>(null);
   const questions = Array.isArray(data.questions) ? data.questions : [];
-  const topicFilter = useSpeakingTopicFilter(questions, true);
+  const topicFilter = useSpeakingTopicFilter(questions, 1);
   const { topic, visibleQuestions } = topicFilter;
   const mode = saved.speakingPart1Mode ?? 'intro';
   const index = Math.min(Math.max(Number(saved.speakingPart1Index ?? 0), 0), Math.max(questions.length - 1, 0));
@@ -4831,7 +4856,7 @@ function SpeakingPart2Renderer({ data, saved, setAnswer, patchAnswers }: {
 }) {
   const [recordedAudio, setRecordedAudio] = useState<Blob | null>(null);
   const questions = Array.isArray(data.questions) ? data.questions : [];
-  const topicFilter = useSpeakingTopicFilter(questions);
+  const topicFilter = useSpeakingTopicFilter(questions, 2);
   const mode = saved.speakingPart2Mode ?? 'intro';
   const index = Math.min(Math.max(Number(saved.speakingPart2Index ?? 0), 0), Math.max(questions.length - 1, 0));
   const tab = Math.min(Math.max(Number(saved.speakingPart2Tab ?? 0), 0), 2);
@@ -5479,7 +5504,7 @@ function SpeakingPart4Renderer({ data, saved, setAnswer, patchAnswers }: {
               <tr>
                 <th className="w-12 border-b border-r border-slate-300 px-3 py-3">#</th>
                 <th className="border-b border-r border-slate-300 px-3 py-3">Câu hỏi</th>
-                <th className="w-44 border-b border-slate-300 px-3 py-3">Đáp án mẫu</th>
+                <th className="w-44 border-b border-slate-300 px-3 py-3 sm:w-64">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -5493,14 +5518,23 @@ function SpeakingPart4Renderer({ data, saved, setAnswer, patchAnswers }: {
                         <span>{question.question}</span>
                         {isFeaturedTemplateItem(question) && <span className="mt-2 block"><FeaturedQuestionBadge /></span>}
                       </td>
-                      <td className="px-3 py-2 text-center">
-                        <button
-                          type="button"
-                          onClick={() => toggleAnswer(index)}
-                          className="h-9 rounded-md border border-brand-600 px-4 text-sm font-semibold text-brand-600 hover:bg-blue-50"
-                        >
-                          {isOpen ? 'Ẩn đáp án' : 'Xem đáp án'}
-                        </button>
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleAnswer(index)}
+                            className="h-9 whitespace-nowrap rounded-md border border-brand-600 px-3 text-sm font-semibold text-brand-600 hover:bg-blue-50"
+                          >
+                            {isOpen ? 'Ẩn đáp án' : 'Xem đáp án'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openPractice(index)}
+                            className="h-9 whitespace-nowrap rounded-md bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700"
+                          >
+                            Luyện tập
+                          </button>
+                        </div>
                       </td>
                     </tr>
                     {isOpen && (

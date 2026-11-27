@@ -18,6 +18,9 @@ public interface ReferralCommissionRepository extends JpaRepository<ReferralComm
     @Query("select count(distinct c.paymentOrder.user.id) from ReferralCommission c where c.referrer.id = :userId and c.deletedAt is null")
     long countReferredBuyers(@Param("userId") Long userId);
 
+    @Query("select count(distinct c.paymentOrder.user.id) from ReferralCommission c where c.referrer.id = :userId and c.deletedAt is null and c.paymentOrder.user.id <> :buyerId")
+    long countOtherReferredBuyers(@Param("userId") Long userId, @Param("buyerId") Long buyerId);
+
     @EntityGraph(attributePaths = "paymentOrder")
     List<ReferralCommission> findTop10ByReferrerIdAndDeletedAtIsNullOrderByCreatedAtDesc(Long userId);
 }
