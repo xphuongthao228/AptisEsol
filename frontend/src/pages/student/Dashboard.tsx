@@ -126,7 +126,7 @@ const whyChooseItems: Array<{ icon: LucideIcon; title: string; text: string }> =
   }
 ];
 
-import { communityInviteDismissedKey, facebookCommunityUrl, zaloCommunityUrl, zaloCommunityUrl2 } from '../../utils/community';
+import { communityInviteDismissedKey, facebookCommunityUrl, zaloCommunityUrl, zaloCommunityUrl2, zaloCommunityUrl3 } from '../../utils/community';
 
 const zaloContactUrl = 'https://zalo.me/0973280050';
 const mediaBaseUrl = import.meta.env.VITE_API_URL?.replace('/api', '') ?? 'http://localhost:8080';
@@ -1460,6 +1460,11 @@ function CommunityInviteModal({ onClose, onHidePermanently }: { onClose: () => v
           <a href={zaloCommunityUrl2} target="_blank" rel="noreferrer" className="flex h-[56px] items-center justify-center gap-3 rounded-full bg-[#24476d] px-5 text-base font-extrabold text-[#ffda91] shadow-[0_16px_36px_rgba(4,15,32,0.16)] transition hover:-translate-y-0.5 hover:bg-[#305a85]">
             <MessageCircle size={21} fill="currentColor" strokeWidth={0} />
             Cộng đồng Zalo 2
+            <ArrowRight size={21} />
+          </a>
+          <a href={zaloCommunityUrl3} target="_blank" rel="noreferrer" className="flex h-[56px] items-center justify-center gap-3 rounded-full bg-[#24476d] px-5 text-base font-extrabold text-[#ffda91] shadow-[0_16px_36px_rgba(4,15,32,0.16)] transition hover:-translate-y-0.5 hover:bg-[#305a85]">
+            <MessageCircle size={21} fill="currentColor" strokeWidth={0} />
+            Cộng đồng Zalo 3
             <ArrowRight size={21} />
           </a>
           </div>
