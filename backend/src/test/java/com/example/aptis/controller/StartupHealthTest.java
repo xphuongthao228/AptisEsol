@@ -42,8 +42,14 @@ class StartupHealthTest {
         var protocol = (org.apache.coyote.AbstractProtocol<?>) server.getTomcat().getConnector().getProtocolHandler();
         org.junit.jupiter.api.Assertions.assertEquals("0.0.0.0", protocol.getAddress().getHostAddress());
         var client = new org.springframework.web.client.RestTemplate();
-        var response = client.getForObject("http://127.0.0.1:" + server.getPort() + "/health", java.util.Map.class);
-        org.junit.jupiter.api.Assertions.assertEquals("UP", response.get("status"));
+        for (String path : java.util.List.of("/", "/health")) {
+            String url = "http://127.0.0.1:" + server.getPort() + path;
+            var response = client.getForEntity(url, java.util.Map.class);
+            org.junit.jupiter.api.Assertions.assertEquals(200, response.getStatusCode().value());
+            org.junit.jupiter.api.Assertions.assertEquals("UP", response.getBody().get("status"));
+            var head = client.exchange(url, org.springframework.http.HttpMethod.HEAD, null, Void.class);
+            org.junit.jupiter.api.Assertions.assertEquals(200, head.getStatusCode().value());
+        }
     }
 
     @Autowired MockMvc mvc;
