@@ -33,7 +33,7 @@ export function DailyPracticeGoal() {
 
   return <article className="learning-daily-goal">
     <div className="learning-daily-goal-link">
-      <span className="learning-stat-icon bg-red-50 text-red-500"><Target size={21} /></span>
+      <span className="learning-stat-icon bg-brand-50 text-brand-600"><Target size={21} /></span>
       <div className="min-w-0 flex-1">
         <p className="learning-eyebrow">MỤC TIÊU HÔM NAY</p>
         <strong>{goal.title}</strong>

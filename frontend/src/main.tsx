@@ -35,49 +35,51 @@ function OnlineHeartbeat() {
 
   useEffect(() => {
     if (!accessToken) return;
-    let checking = false;
-    const checkSession = async () => {
-      if (document.visibilityState === 'hidden' || checking) return;
-      checking = true;
-      try {
-        await api.get('/auth/me');
-      } catch {
-        // The API interceptor handles replaced sessions. Network errors can retry.
-      } finally {
-        checking = false;
-      }
-    };
-    void checkSession();
-    const timer = window.setInterval(checkSession, 5000);
-    window.addEventListener('focus', checkSession);
-    document.addEventListener('visibilitychange', checkSession);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', checkSession);
-      document.removeEventListener('visibilitychange', checkSession);
-    };
-  }, [accessToken]);
+    // Keep session validation separate: the presence endpoint also accepts guests.
+    function poll(request: () => Promise<void>, interval: number) {
+      let pending = false;
+      let lastStart = -Infinity;
+      const run = async () => {
+        if (pending || document.hidden || !navigator.onLine || performance.now() - lastStart < 3000) return;
+        pending = true;
+        lastStart = performance.now();
+        try {
+          await request();
+        } catch {
+          // Auth errors are handled by the interceptor. Retry transient failures on the next tick.
+        } finally {
+          pending = false;
+        }
+      };
+      // Allow StrictMode's initial cleanup to cancel the first scheduled call.
+      const initial = window.setTimeout(run, 0);
+      const timer = window.setInterval(run, interval);
+      window.addEventListener('focus', run);
+      window.addEventListener('online', run);
+      document.addEventListener('visibilitychange', run);
+      return () => {
+        window.clearTimeout(initial);
+        window.clearInterval(timer);
+        window.removeEventListener('focus', run);
+        window.removeEventListener('online', run);
+        document.removeEventListener('visibilitychange', run);
+      };
+    }
 
-  useEffect(() => {
-    if (!accessToken) return;
-
-    const ping = async () => {
-      if (document.visibilityState === 'hidden') return;
+    const stopChecking = poll(async () => {
+      await api.get('/auth/me');
+    }, 15_000);
+    const stopHeartbeat = poll(async () => {
       const visitorId = window.localStorage.getItem(VISITOR_ID_KEY);
       const response = await unwrap<HeartbeatResponse>(api.post('/auth/heartbeat', { visitorId }));
+      if (useAuthStore.getState().accessToken !== accessToken) return;
       window.localStorage.setItem(VISITOR_ID_KEY, response.visitorId);
-      if (response.user && useAuthStore.getState().accessToken === accessToken) setUser(response.user);
-    };
-
-    ping().catch(() => undefined);
-    const intervalId = window.setInterval(() => {
-      ping().catch(() => undefined);
+      if (response.user) setUser(response.user);
     }, 30_000);
-    window.addEventListener('focus', ping);
 
     return () => {
-      window.clearInterval(intervalId);
-      window.removeEventListener('focus', ping);
+      stopChecking();
+      stopHeartbeat();
     };
   }, [accessToken, setUser]);
 

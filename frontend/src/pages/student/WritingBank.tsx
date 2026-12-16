@@ -15,7 +15,7 @@ import {
   Sparkles,
   Star
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { WritingGuide } from './WritingGuide';
 import { WritingForms } from './WritingForms';
 import { api, unwrap } from '../../api/client';
@@ -433,40 +433,51 @@ export function WritingBank() {
     return counts;
   }, [allAnswerRows]);
 
+  const refreshing = useRef(false);
+
   useEffect(() => {
-    void refreshWritingBanks();
-    const refresh = () => {
-      void refreshWritingBanks();
-    };
-    const syncStoredAnswers = () => {
-      const storedAnswers = loadStoredAnswerPrompts();
-      if (storedAnswers === null) return;
-      setAnswerPrompts(storedAnswers);
-      setAnswerTopic((currentTopic) => groupAnswerPrompts(storedAnswers, answerPart).some((group) => group.key === currentTopic) ? currentTopic : '');
-      setAnswerPart((currentPart) => storedAnswers.some((prompt) => prompt.part === currentPart) ? currentPart : storedAnswers[0]?.part ?? currentPart);
-    };
-    const syncTimer = window.setInterval(syncStoredAnswers, 1000);
-    const channel = new BroadcastChannel(writingBankSyncChannel);
-    channel.onmessage = (event: MessageEvent<{ storageKey?: string; prompts?: WritingPrompt[] }>) => {
-      if (event.data?.storageKey !== writingAnswerBankStorageKey || !Array.isArray(event.data.prompts)) return;
-      setAnswerPrompts(event.data.prompts);
+    if (answerParts.length && !answerParts.includes(answerPart)) {
+      setAnswerPart(answerParts[0]);
       setAnswerTopic('');
-      const nextPart = event.data.prompts.find((prompt) => prompt.part === answerPart)?.part ?? event.data.prompts[0]?.part;
-      if (nextPart) setAnswerPart(nextPart);
+    }
+  }, [answerParts, answerPart]);
+
+  useEffect(() => {
+    const refresh = () => { void refreshWritingBanks(); };
+    const initial = window.setTimeout(refresh, 0);
+    // Only read the large writing cache when another tab actually changes it.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === writingAnswerBankStorageKey) {
+        const answers = loadStoredAnswerPrompts();
+        if (answers) setAnswerPrompts(answers);
+        else refresh();
+      } else if (event.key === writingBankStorageKey) {
+        const samples = loadStoredWritingPrompts(writingBankStorageKey);
+        if (samples) setSamplePrompts(samples);
+        else refresh();
+      }
+    };
+    const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(writingBankSyncChannel) : null;
+    if (channel) channel.onmessage = (event: MessageEvent<{ storageKey?: string; prompts?: WritingPrompt[] }>) => {
+      if (event.data?.storageKey === writingAnswerBankStorageKey && Array.isArray(event.data.prompts)) {
+        setAnswerPrompts(event.data.prompts);
+      }
     };
     window.addEventListener('focus', refresh);
-    window.addEventListener('storage', refresh);
+    window.addEventListener('storage', onStorage);
     window.addEventListener('writing-bank-updated', refresh);
     return () => {
-      window.clearInterval(syncTimer);
-      channel.close();
+      window.clearTimeout(initial);
+      channel?.close();
       window.removeEventListener('focus', refresh);
-      window.removeEventListener('storage', refresh);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('writing-bank-updated', refresh);
     };
   }, []);
 
   async function refreshWritingBanks() {
+    if (refreshing.current) return;
+    refreshing.current = true;
     try {
       const [sampleRows, answerRows] = await Promise.all([
         unwrap<WritingBankRow[]>(api.get('/writing-bank/samples')),
@@ -479,21 +490,13 @@ export function WritingBank() {
       setSamplePrompts(samples);
       setAnswerPrompts(answers);
       setPromptIndex((index) => Math.min(index, Math.max(samples.length - 1, 0)));
-      const nextAnswerPart = answers.find((prompt) => prompt.part === answerPart)?.part ?? answers[0]?.part;
-      if (nextAnswerPart && nextAnswerPart !== answerPart) {
-        setAnswerPart(nextAnswerPart);
-        setAnswerTopic('');
-      }
     } catch (error) {
       console.error(error);
       setSamplePrompts(loadStoredWritingPrompts(writingBankStorageKey) ?? initialWritingPrompts);
       const storedAnswers = loadStoredAnswerPrompts() ?? initialAnswerPrompts;
       setAnswerPrompts(storedAnswers);
-      const nextAnswerPart = storedAnswers.find((prompt) => prompt.part === answerPart)?.part ?? storedAnswers[0]?.part;
-      if (nextAnswerPart && nextAnswerPart !== answerPart) {
-        setAnswerPart(nextAnswerPart);
-        setAnswerTopic('');
-      }
+    } finally {
+      refreshing.current = false;
     }
   }
 
@@ -721,7 +724,7 @@ export function WritingBank() {
               </div>
             </section>
           ) : activeView === 'sentences' ? (
-          <section className="space-y-5">
+          <section className="writing-answers space-y-5">
             <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div>
@@ -738,6 +741,7 @@ export function WritingBank() {
                       key={prompt.key}
                       type="button"
                       onClick={() => setAnswerTopic(prompt.key)}
+                      aria-pressed={selectedAnswerPrompt?.key === prompt.key}
                       className={`rounded-xl border p-3 text-left transition ${selectedAnswerPrompt?.key === prompt.key ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-200 bg-white hover:bg-slate-50'}`}
                     >
                       <span className="block text-[13px] font-black">{formatWritingSetTopic(prompt)}</span>

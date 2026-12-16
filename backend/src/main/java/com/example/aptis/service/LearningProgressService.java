@@ -84,7 +84,7 @@ public class LearningProgressService {
         if (questionId != null) {
             question = questions.findById(questionId).orElseThrow();
             Test test = question.getTest();
-            if (question.getDeletedAt() != null || test.getDeletedAt() != null || test.getMode() != TestMode.PRACTICE
+            if (question.isDraft() || question.getDeletedAt() != null || test.getDeletedAt() != null || test.getMode() != TestMode.PRACTICE
                     || test.getStatus() != TestStatus.PUBLISHED || !payments.canAccessTest(email, test.getId())) {
                 throw new AccessDeniedException("Practice question is not accessible");
             }

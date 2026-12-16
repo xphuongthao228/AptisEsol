@@ -40,11 +40,11 @@ public class CoreDtos {
     }
 
     public record TestRequest(@NotNull Long skillId, @NotBlank String title, String description,
-            Integer durationMinutes, TestStatus status, TestMode mode, Boolean featured) {
+            Integer durationMinutes, TestStatus status, TestMode mode, Boolean featured, Integer fireLevel) {
     }
 
     public record TestResponse(Long id, Long skillId, String skillName, String title, String description,
-            Integer durationMinutes, TestStatus status, TestMode mode, Boolean featured, int questionCount) {
+            Integer durationMinutes, TestStatus status, TestMode mode, Boolean featured, Integer fireLevel, int questionCount) {
     }
 
     public record LessonRequest(@NotNull SkillType skill, @NotBlank String title, String summary,
@@ -72,12 +72,12 @@ public class CoreDtos {
 
     public record QuestionRequest(@NotNull Long testId, QuestionType type, @NotBlank String content,
             String topic, String audioUrl, String scriptText, String explanation, Integer points, Integer sortOrder,
-            Boolean featured, List<AnswerRequest> answers) {
+            Boolean featured, Integer fireLevel, Boolean draft, List<AnswerRequest> answers) {
     }
 
     public record QuestionResponse(Long id, Long testId, QuestionType type, String content, String topic,
             String audioUrl, String scriptText, String explanation,
-            Integer points, Integer sortOrder, Boolean featured, List<AnswerResponse> answers) {
+            Integer points, Integer sortOrder, Boolean featured, Integer fireLevel, boolean draft, List<AnswerResponse> answers) {
     }
 
     public record QuestionImportResponse(List<QuestionResponse> questions, List<TestResponse> tests) {

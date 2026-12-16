@@ -61,8 +61,16 @@ public class LessonController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ApiResponse<CoreDtos.LessonResponse> create(@Valid @RequestBody CoreDtos.LessonRequest request) {
-        return ApiResponse.ok(service.saveLesson(request));
+    public ApiResponse<CoreDtos.LessonResponse> create(@Valid @RequestBody CoreDtos.LessonRequest request,
+            @RequestParam(required = false) Integer position) {
+        return ApiResponse.ok(service.saveLesson(request, position));
+    }
+
+    @PutMapping("/{id}/position")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<Void> move(@PathVariable Long id, @RequestParam int position) {
+        service.moveVideo(id, position);
+        return ApiResponse.message("Updated", null);
     }
 
     @PostMapping("/import-csv")

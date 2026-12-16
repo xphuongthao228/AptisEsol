@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, LockKeyhole, Mail } from 'lucide-react';
 import { AuthShell } from './AuthShell';
 import { useAuthStore } from '../../store/authStore';
+import { GoogleAuthButton } from './GoogleAuthButton';
 import { userHasRole } from '../../utils/roles';
 import { repairMojibake } from '../../utils/textRepair';
 
@@ -12,7 +13,6 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const login = useAuthStore((s) => s.login);
-  const loginWithGoogle = useAuthStore((s) => s.loginWithGoogle);
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
 
@@ -102,20 +102,7 @@ export function Login() {
           </span>
           {!loading && <ArrowRight className="!text-white" color="#ffffff" size={19} />}
         </button>
-        <button
-          type="button"
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-base font-bold text-slate-700 shadow-sm"
-          onClick={loginWithGoogle}
-          disabled={loading}
-        >
-          <span
-            aria-hidden="true"
-            className="bg-[conic-gradient(from_180deg_at_50%_50%,#4285f4_0deg,#34a853_105deg,#fbbc05_205deg,#ea4335_285deg,#4285f4_360deg)] bg-clip-text text-xl font-black text-transparent"
-          >
-            G
-          </span>
-          <span>Đăng nhập bằng Google</span>
-        </button>
+        <GoogleAuthButton label="Đăng nhập bằng Google" disabled={loading} />
       </form>
       <p className="mt-7 text-center text-sm text-slate-600">
         Chưa có tài khoản? <Link className="font-extrabold text-brand-600 hover:text-brand-700" to="/register">Đăng ký</Link>

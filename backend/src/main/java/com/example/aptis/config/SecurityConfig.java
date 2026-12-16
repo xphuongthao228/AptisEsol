@@ -118,6 +118,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/tests", "/api/tests/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/mock-tests").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/vocabulary").permitAll()
+                        .requestMatchers("/api/rapid-keys/lessons/admin", "/api/rapid-keys/lessons/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/admin/vocabulary").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/notifications/public").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/media/**").permitAll()

@@ -31,7 +31,7 @@ public class QuestionController {
         if (!isAdmin(auth) && !paymentService.canAccessQuestions(auth.getName(), testId)) {
             throw new AccessDeniedException("Test requires Pro access");
         }
-        return ApiResponse.ok(service.questions(testId));
+        return ApiResponse.ok(service.questions(testId, isAdmin(auth)));
     }
 
     @GetMapping("/{id}")
@@ -39,7 +39,7 @@ public class QuestionController {
         if (!isAdmin(auth) && !paymentService.canAccessQuestion(auth.getName(), id)) {
             throw new AccessDeniedException("Question requires Pro access");
         }
-        return ApiResponse.ok(service.question(id));
+        return ApiResponse.ok(service.question(id, isAdmin(auth)));
     }
 
     @PostMapping("/{id}/listening-review")
@@ -47,7 +47,7 @@ public class QuestionController {
         if (!isAdmin(auth) && !paymentService.canAccessQuestion(auth.getName(), id)) {
             throw new AccessDeniedException("Question requires Pro access");
         }
-        return ApiResponse.ok(listeningReviewService.review(service.question(id)));
+        return ApiResponse.ok(listeningReviewService.review(service.question(id, isAdmin(auth))));
     }
 
     @PostMapping
@@ -61,6 +61,18 @@ public class QuestionController {
     public ApiResponse<CoreDtos.QuestionImportResponse> importCsv(@RequestParam Long testId,
             @RequestParam("file") MultipartFile file) throws Exception {
         return ApiResponse.ok(service.importQuestions(testId, file));
+    }
+
+    @PutMapping("/{id}/fire-level")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<CoreDtos.QuestionResponse> setFireLevel(@PathVariable Long id, @RequestParam int level) {
+        return ApiResponse.ok(service.setQuestionFireLevel(id, level));
+    }
+
+    @PutMapping("/{id}/draft")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ApiResponse<CoreDtos.QuestionResponse> setDraft(@PathVariable Long id, @RequestParam boolean draft) {
+        return ApiResponse.ok(service.setQuestionDraft(id, draft));
     }
 
     @PutMapping("/{id}")

@@ -2,11 +2,9 @@ import {
   ArrowRight,
   BookOpen,
   Bot,
-  Candy,
   Check,
   ChevronRight,
   Clock3,
-  Headphones,
   Lightbulb,
   Mic,
   PenLine,
@@ -125,33 +123,6 @@ export function AiPracticeDashboard() {
   return (
     <div className="ai-practice-page student-decor-page mx-auto max-w-[1480px] space-y-5 pb-10">
       <section className={aiPageHeroClass}>
-        <div className="halloween-scene" aria-hidden="true">
-          <div className="halloween-moon" />
-          <div className="halloween-cloud halloween-cloud-one" />
-          <div className="halloween-cloud halloween-cloud-two" />
-          <div className="halloween-web halloween-web-right" />
-          <div className="halloween-bat halloween-bat-one" />
-          <div className="halloween-bat halloween-bat-two" />
-          <div className="halloween-bat halloween-bat-three" />
-          <div className="halloween-pumpkin halloween-pumpkin-main" />
-          <div className="halloween-pumpkin halloween-pumpkin-left" />
-          <div className="halloween-pumpkin halloween-pumpkin-small" />
-          <div className="halloween-ground" />
-          <div className="halloween-sparkles" />
-        </div>
-        <div className="pointer-events-none absolute -right-12 -top-20 hidden h-56 w-56 rounded-full bg-purple-200/50 blur-3xl" />
-        <div className="pointer-events-none absolute -left-12 bottom-0 hidden h-44 w-44 rounded-full bg-orange-200/45 blur-3xl" />
-        <div className="pointer-events-none absolute right-6 top-5 hidden h-16 w-16 place-items-center rounded-full bg-white/85 text-3xl shadow-[0_18px_45px_rgba(124,58,237,0.16)]">
-          <span className="relative">{'\u{1F383}'}</span>
-          <Headphones size={19} className="absolute right-3 top-4 text-violet-700" />
-        </div>
-        <div className="pointer-events-none absolute right-5 bottom-5 hidden items-center gap-3 text-2xl">
-          <span className="drop-shadow-sm">{'\u{1F47B}'}</span>
-          <span className="drop-shadow-sm">{'\u{1F4DA}'}</span>
-          <span className="drop-shadow-sm">{'\u{1F36C}'}</span>
-        </div>
-        <div className="pointer-events-none absolute left-4 top-4 hidden text-2xl text-violet-300/80">{'\u{1F578}\uFE0F'}</div>
-        <div className="pointer-events-none absolute right-24 top-24 hidden text-xl text-violet-500/70">{'\u{1F987}'}</div>
         <div className="relative z-[8] grid min-h-[220px] items-end gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="max-w-3xl">
             <div className={aiPageEyebrowClass}>
@@ -198,10 +169,6 @@ export function AiPracticeDashboard() {
       </section>
 
       <section className="relative overflow-hidden rounded-[18px] border border-orange-100 bg-white p-5 shadow-soft sm:p-6">
-        <div className="pointer-events-none absolute right-5 top-4 hidden items-center gap-2 text-xl sm:flex">
-          <span>{'\u{1F987}'}</span>
-          <span>{'\u2728'}</span>
-        </div>
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-brand-600">Chọn part để bắt đầu</p>
@@ -235,6 +202,7 @@ export function AiPracticeDashboard() {
                 key={part.number}
                 type="button"
                 onClick={() => setSelectedPart(part.number)}
+                aria-pressed={active}
                 className={`ai-part-card relative flex min-h-[112px] flex-col justify-between rounded-xl border p-4 text-left transition ${active ? 'border-brand-600 bg-brand-600 text-white shadow-lift' : `${part.tone} text-navy hover:border-brand-300`}`}
               >
                 <span className="flex items-center justify-between">
@@ -255,7 +223,6 @@ export function AiPracticeDashboard() {
 
       <section className="relative overflow-hidden rounded-[18px] border border-slate-200 bg-white p-5 shadow-soft sm:p-6">
         <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-orange-100/70 blur-2xl" />
-        <div className="pointer-events-none absolute right-5 top-5 hidden text-xl sm:block">{'\u{1F36C}'}</div>
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-brand-600">Đề đã import</p>
@@ -299,7 +266,7 @@ export function AiPracticeDashboard() {
         )}
       </section>
 
-      <section className="rounded-[18px] border border-orange-100 bg-[linear-gradient(135deg,#fff,#fff7ed)] p-5 shadow-soft sm:p-6">
+      <section className="ai-practice-actions rounded-[18px] border border-orange-100 bg-[linear-gradient(135deg,#fff,#fff7ed)] p-5 shadow-soft sm:p-6">
         <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row">
           <button
             type="button"
@@ -397,7 +364,6 @@ export function AiPracticeDashboard() {
       )}
 
       <aside className="ai-practice-tip-panel relative overflow-hidden rounded-[18px] border border-orange-100 bg-[linear-gradient(145deg,#fff7e8,#fff,#faf5ff)] p-5 shadow-soft sm:p-6">
-          <div className="pointer-events-none absolute right-5 top-5 flex gap-2 text-xl"><span>{'\u{1F47B}'}</span><span>{'\u{1F578}\uFE0F'}</span></div>
           <div className="flex items-center gap-2 text-sm font-black text-navy"><Lightbulb size={18} className="text-amber-500" /> Gợi ý cho bạn</div>
           <p className="mt-4 text-sm font-bold leading-6 text-black" style={{ color: '#000000' }}>Bạn đang luyện {selectedSkillLabel.toLowerCase()} Part {selectedPart}. Hãy dành 15 phút để hoàn thành một lượt tập trung.</p>
           <div className="mt-5 space-y-3">
@@ -405,7 +371,7 @@ export function AiPracticeDashboard() {
               <div key={tip} className="flex items-start gap-2 text-xs font-semibold text-slate-600"><Check size={15} className="mt-0.5 shrink-0 text-emerald-600" />{tip}</div>
             ))}
           </div>
-          <Link to="/app/lessons" className="mt-6 inline-flex items-center gap-1.5 text-sm font-extrabold text-brand-700"><Candy size={16} /> Xem mẹo học <ChevronRight size={16} /></Link>
+          <Link to="/app/lessons" className="mt-6 inline-flex items-center gap-1.5 text-sm font-extrabold text-brand-700">Xem mẹo học <ChevronRight size={16} /></Link>
       </aside>
     </div>
   );

@@ -107,7 +107,7 @@ export function AdminLessons() {
     }
 
     if (form.resourceType !== 'TIP' && !form.resourceUrl.trim()) {
-      toast.error('Vui lòng nhập link video hoặc tài liệu');
+      toast.error(form.resourceType === 'VIDEO' ? 'Vui lòng nhập link video' : 'Vui lòng nhập link tài liệu');
       return;
     }
 
@@ -238,9 +238,9 @@ export function AdminLessons() {
                   value={form.resourceType}
                   onChange={(event) => setForm((current) => ({ ...current, resourceType: event.target.value as LessonResourceType }))}
                 >
-                  {Object.entries(resourceTypeLabels).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
+                  <option value="TIP">{resourceTypeLabels.TIP}</option>
+                  <option value="DOCUMENT">{resourceTypeLabels.DOCUMENT}</option>
+                  {form.id && form.resourceType === 'VIDEO' && <option value="VIDEO">Video</option>}
                 </select>
               </label>
               <label className="space-y-2">
@@ -255,12 +255,12 @@ export function AdminLessons() {
             </div>
 
             <label className="space-y-2">
-              <span className="text-sm font-bold text-slate-700">Link video/tài liệu</span>
+              <span className="text-sm font-bold text-slate-700">{form.resourceType === 'VIDEO' ? 'Link video' : 'Link tài liệu'}</span>
               <input
                 className="input"
                 value={form.resourceUrl}
                 onChange={(event) => setForm((current) => ({ ...current, resourceUrl: event.target.value }))}
-                placeholder="Dán link YouTube, Google Drive, PDF hoặc tài liệu..."
+                placeholder={form.resourceType === 'VIDEO' ? 'Dán đường dẫn video' : 'Dán đường dẫn Google Drive, PDF hoặc tài liệu'}
               />
             </label>
 

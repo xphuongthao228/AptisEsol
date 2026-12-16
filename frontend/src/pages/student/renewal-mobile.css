@@ -19,10 +19,10 @@
   .renewal-mobile-hint { margin-bottom: 9px; font-size: 11px; font-weight: 600; color: #64748b; }
   .renewal-mobile-options { display: grid; gap: 8px; }
   .renewal-mobile-plan { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 72px; padding: 12px 10px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; text-align: left; color: #172033; transition: border-color .15s, background .15s; }
-  .renewal-mobile-plan[aria-pressed=true] { border: 1.5px solid #d71920; background: #fff5f5; box-shadow: 0 2px 8px #d7192008; }
+  .renewal-mobile-plan[aria-pressed=true] { border: 1.5px solid #236AAD; background: #F0F6FC; box-shadow: 0 2px 8px #236AAD14; }
   .renewal-mobile-plan:disabled { cursor: wait; opacity: .65; }
-  .renewal-mobile-plan:focus-visible { outline: 2px solid #d71920; outline-offset: 3px; }
-  .renewal-mobile-check { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; border: 1.5px solid #cbd5e1; border-radius: 50%; color: #d71920; }
+  .renewal-mobile-plan:focus-visible { outline: 2px solid #236AAD; outline-offset: 3px; }
+  .renewal-mobile-check { display: grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; border: 1.5px solid #D6E5EE; border-radius: 50%; color: #236AAD; }
   .renewal-mobile-plan[aria-pressed=true] .renewal-mobile-check { border: 0; }
   .renewal-mobile-plan-info { flex: 1; min-width: 0; }
   .renewal-mobile-plan-title { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 14px; font-weight: 750; }

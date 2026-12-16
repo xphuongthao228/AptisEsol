@@ -31,7 +31,7 @@ export function LearningMaterials() {
           const [color, ink] = materialColors[collection.category] ?? materialColors.Grammar;
           return <article className="learning-material-card" key={collection.id}>
             <div className="learning-material-cover" style={{ background: color, color: ink }} aria-hidden="true">
-              {collection.coverUrl ? <img src={collection.coverUrl} alt="" className="h-full w-full object-cover" /> : <div className="learning-material-book"><BookOpen size={18} /><span>Aptis<br />{collection.category}</span><i /><i /><i /></div>}
+              {collection.coverUrl ? <img loading="lazy" decoding="async" src={collection.coverUrl} alt="" className="h-full w-full object-cover" /> : <div className="learning-material-book"><BookOpen size={18} /><span>Aptis<br />{collection.category}</span><i /><i /><i /></div>}
             </div>
             <div className="learning-material-info"><h3>{collection.title}</h3><p>{collection.description}</p>
               {collection.resourceUrl ? <a href={collection.resourceUrl} download target="_blank" rel="noopener noreferrer" aria-label={`Tải ${collection.title}`} className="learning-material-download"><Download size={16} /></a> : <small>Đang cập nhật</small>}

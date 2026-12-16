@@ -51,7 +51,7 @@ public class MockTestService {
                     return new MockTestDtos.MockTestResponse(test.getId(), test.getExternalId(), test.getSkill(),
                             clean(test.getTitle()), clean(test.getDescription()), clean(test.getQuestions()),
                             accessible ? clean(test.getQuestionData()) : null, clean(test.getMinutes()),
-                            test.getStatus(), test.isFeatured(), test.getUpdatedAt(), accessible, rank, priority(test));
+                            test.getStatus(), test.isFeatured(), test.getFireLevel(), test.getUpdatedAt(), accessible, rank, priority(test));
                 }).toList();
     }
 
@@ -272,7 +272,8 @@ public class MockTestService {
         mockTest.setQuestionData(request.questionData());
         mockTest.setMinutes(request.minutes());
         mockTest.setStatus(request.status() == null ? TestStatus.PUBLISHED : request.status());
-        mockTest.setFeatured(Boolean.TRUE.equals(request.featured()));
+        if (request.fireLevel() != null) mockTest.setFireLevel(request.fireLevel());
+        else mockTest.setFeatured(Boolean.TRUE.equals(request.featured()));
     }
 
     private void validateQuestionDataJson(String questionData) {
@@ -288,7 +289,7 @@ public class MockTestService {
         return new MockTestDtos.MockTestResponse(mockTest.getId(), mockTest.getExternalId(), mockTest.getSkill(),
                 clean(mockTest.getTitle()), clean(mockTest.getDescription()), clean(mockTest.getQuestions()),
                 clean(mockTest.getQuestionData()), clean(mockTest.getMinutes()), mockTest.getStatus(),
-                mockTest.isFeatured(), mockTest.getUpdatedAt(), true, null, priority(mockTest));
+                mockTest.isFeatured(), mockTest.getFireLevel(), mockTest.getUpdatedAt(), true, null, priority(mockTest));
     }
 
     private String priority(MockTest test) {

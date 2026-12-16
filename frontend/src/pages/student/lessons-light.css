@@ -1,13 +1,13 @@
-/* The tips library uses the same light, navy and gold palette as mock tests. */
+/* The tips library follows the Aptis Lingo ocean blue palette. */
 #root .student-shell.lessons-light-shell {
-  --tips-ink: #09245e;
-  --tips-muted: #53617b;
-  --tips-line: #d9e1ee;
-  --tips-action: linear-gradient(180deg, #102f77, #06183f);
+  --tips-ink: #0D2A4B;
+  --tips-muted: #5F728B;
+  --tips-line: #D6E5EE;
+  --tips-action: linear-gradient(180deg, #236AAD, #1B568E);
   color: var(--tips-ink) !important;
 }
 #root .student-shell.lessons-light-shell.student-light {
-  background: radial-gradient(ellipse at 0 0, #fff3d7, transparent 44%), radial-gradient(ellipse at 100% 40%, #eaf5f6, transparent 40%), #f7f7fb !important;
+  background: #F0F6FC !important;
 }
 #root .lessons-light-shell::before,
 #root .lessons-light-shell::after { display: none !important; }
@@ -58,10 +58,10 @@
   display: inline-block;
   padding: 6px 14px;
   border-radius: 999px;
-  background: #ffe6a0 !important;
+  background: #E3F0FA !important;
   letter-spacing: .08em;
 }
-#root .lessons-light-shell .lesson-access-badge { border: 1px solid #f0ce7e !important; }
+#root .lessons-light-shell .lesson-access-badge { border: 1px solid var(--tips-line) !important; }
 #root .lessons-light-shell .lesson-skill-card :is(span, svg) {
   color: var(--tips-ink) !important;
   -webkit-text-fill-color: var(--tips-ink) !important;
@@ -82,7 +82,7 @@
   color: #fff !important;
   -webkit-text-fill-color: #fff !important;
 }
-#root .lessons-light-shell .lesson-skill-card > span:first-child { background: #edeaff !important; border-radius: 12px; }
+#root .lessons-light-shell .lesson-skill-card > span:first-child { background: #F0F6FC !important; border-radius: 12px; }
 #root .lessons-light-shell .lesson-skill-card[aria-pressed=true] > span:first-child { background: #ffffff1c !important; }
 #root .lessons-light-shell :is(.lessons-resource-toggle, .lessons-empty-state, .lesson-study-tip-card, .lesson-tip-point, .lesson-material-item) {
   background: #f7f8fc !important;
@@ -112,7 +112,7 @@
 #root .lessons-light-shell .lesson-search-input { background: transparent !important; color: var(--tips-ink) !important; -webkit-text-fill-color: var(--tips-ink) !important; }
 #root .lessons-light-shell .lesson-search-input::placeholder { color: #7c879c !important; -webkit-text-fill-color: #7c879c !important; }
 #root .lessons-light-shell .lesson-material-card > div:first-child > div:first-child {
-  background: #fff3d5 !important;
+  background: #F0F6FC !important;
   color: var(--tips-ink) !important;
 }
 #root .lessons-light-shell .lesson-material-card > div:first-child > div:first-child svg {
@@ -125,4 +125,36 @@
 #root .lessons-light-shell .lesson-material-card svg {
   color: var(--tips-ink) !important;
   stroke: currentColor !important;
+}
+
+#root .lessons-light-shell .video-lesson-list-heading { padding: 4px 2px 14px; }
+#root .lessons-light-shell .video-lesson-list-heading h3 { margin: 0; color: #0D2A4B; font-size: 18px; font-weight: 850; }
+#root .lessons-light-shell .video-lesson-list-heading p { margin: 4px 0 0; color: #5F728B; font-size: 12px; }
+#root .lessons-light-shell .video-access-status { padding: 14px 2px 16px; border-top: 1px solid #D6E5EE; }
+#root .lessons-light-shell .video-access-status > div:first-child { display: flex; justify-content: space-between; gap: 12px; color: #5F728B; font-size: 13px; }
+#root .lessons-light-shell .video-access-status strong { color: #0D2A4B; }
+#root .lessons-light-shell .video-access-track { height: 7px; margin-top: 10px; overflow: hidden; border-radius: 999px; background: #E3F0FA; }
+#root .lessons-light-shell .video-access-track span { display: block; height: 100%; border-radius: inherit; background: #236AAD; transition: width .2s ease; }
+#root .lessons-light-shell .video-unlock-prompt { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 0 0 12px; padding: 14px; border: 1px solid #D6E5EE; border-radius: 16px; background: #F0F6FC; }
+#root .lessons-light-shell .video-unlock-icon { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #E3F0FA; color: #236AAD; }
+#root .lessons-light-shell .video-unlock-prompt strong { display: block; color: #0D2A4B; font-size: 14px; }
+#root .lessons-light-shell .video-unlock-prompt p { margin: 3px 0 0; color: #5F728B; font-size: 12px; }
+#root .lessons-light-shell .video-unlock-button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 8px; padding: 0 15px; border-radius: 11px; background: #F89115; color: white !important; font-size: 12px; font-weight: 850; white-space: nowrap; }
+#root .lessons-light-shell .video-lesson-items { display: grid; gap: 8px; max-height: 520px; overflow-y: auto; padding: 1px 5px 1px 1px; }
+#root .lessons-light-shell .video-lesson-item { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 76px; padding: 12px; border: 1px solid #D6E5EE; border-radius: 15px; background: white; }
+#root .lessons-light-shell .video-lesson-item-icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 50%; background: #F0F6FC; color: #236AAD; }
+#root .lessons-light-shell .video-lesson-item-copy { min-width: 0; }
+#root .lessons-light-shell .video-lesson-item-copy h4 { margin: 0; color: #0D2A4B; font-size: 14px; font-weight: 800; line-height: 1.45; }
+#root .lessons-light-shell .video-lesson-item-copy p { display: -webkit-box; overflow: hidden; margin: 3px 0 0; color: #5F728B; font-size: 12px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#root .lessons-light-shell .video-lesson-item-meta { display: inline-block; margin-top: 5px; color: #5F728B; font-size: 11px; }
+#root .lessons-light-shell .video-lesson-lock-badge { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border: 1px solid #D6E5EE; border-radius: 999px; background: #F0F6FC; color: #236AAD; font-size: 10px; font-weight: 850; }
+#root .lessons-light-shell .video-lesson-item-action { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; border: 1px solid #236AAD; border-radius: 10px; background: white; color: #236AAD; font-size: 12px; font-weight: 800; }
+#root .lessons-light-shell .video-lesson-item-action:hover { background: #F0F6FC; }
+@media (max-width: 639px) {
+  #root .lessons-light-shell .video-unlock-prompt { grid-template-columns: 40px minmax(0, 1fr); }
+  #root .lessons-light-shell .video-unlock-button { grid-column: 1 / -1; width: 100%; }
+  #root .lessons-light-shell .video-lesson-item { grid-template-columns: 36px minmax(0, 1fr); gap: 9px; padding: 10px; }
+  #root .lessons-light-shell .video-lesson-item-icon { width: 36px; height: 36px; }
+  #root .lessons-light-shell .video-lesson-lock-badge,
+  #root .lessons-light-shell .video-lesson-item-action { grid-column: 2; justify-self: start; }
 }

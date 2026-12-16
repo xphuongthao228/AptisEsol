@@ -335,7 +335,9 @@ function slugifyFileName(value: string) {
     .toLowerCase() || 'du-doan-de';
 }
 
-export function AdminPredictions() {
+export function AdminPredictions({ rapidKey = false }: { rapidKey?: boolean }) {
+  const endpoint = rapidKey ? '/rapid-keys' : '/predictions';
+  const itemLabel = rapidKey ? 'bài luyện cấp tốc' : 'dự đoán đề';
   const [items, setItems] = useState<AdminPrediction[]>([]);
   const [form, setForm] = useState<PredictionForm>(emptyForm);
   const [tests, setTests] = useState<Test[]>([]);
@@ -365,9 +367,9 @@ export function AdminPredictions() {
   async function loadPredictions() {
     try {
       setLoading(true);
-      setItems(await unwrap<AdminPrediction[]>(api.get('/predictions')));
+      setItems(await unwrap<AdminPrediction[]>(api.get(rapidKey ? '/rapid-keys/admin' : endpoint)));
     } catch (error) {
-      toast.error(apiErrorMessage(error, 'Không tải được danh sách dự đoán đề'));
+      toast.error(apiErrorMessage(error, `Không tải được danh sách ${itemLabel}`));
     } finally {
       setLoading(false);
     }
@@ -411,7 +413,7 @@ export function AdminPredictions() {
 
   async function savePrediction() {
     if (!form.title.trim() || !form.content.trim()) {
-      toast.error('Vui lòng nhập tiêu đề và nội dung dự đoán');
+      toast.error('Vui lòng nhập tiêu đề và nội dung');
       return;
     }
 
@@ -428,16 +430,16 @@ export function AdminPredictions() {
     try {
       setSaving(true);
       const saved = form.id
-        ? await unwrap<AdminPrediction>(api.put(`/predictions/${form.id}`, payload))
-        : await unwrap<AdminPrediction>(api.post('/predictions', payload));
+        ? await unwrap<AdminPrediction>(api.put(`${endpoint}/${form.id}`, payload))
+        : await unwrap<AdminPrediction>(api.post(endpoint, payload));
 
       setItems((current) => form.id
         ? current.map((item) => (item.id === saved.id ? saved : item))
         : [saved, ...current]);
       setForm(emptyForm);
-      toast.success(form.id ? 'Đã cập nhật dự đoán đề' : 'Đã tạo dự đoán đề mới');
+      toast.success(form.id ? `Đã cập nhật ${itemLabel}` : `Đã tạo ${itemLabel} mới`);
     } catch (error) {
-      toast.error(apiErrorMessage(error, 'Không lưu được dự đoán đề'));
+      toast.error(apiErrorMessage(error, `Không lưu được ${itemLabel}`));
     } finally {
       setSaving(false);
     }
@@ -537,14 +539,14 @@ export function AdminPredictions() {
   }
 
   async function deletePrediction(id: number) {
-    if (!confirm('Xóa dự đoán đề này?')) return;
+    if (!confirm(`Xóa ${itemLabel} này?`)) return;
     try {
-      await unwrap(api.delete(`/predictions/${id}`));
+      await unwrap(api.delete(`${endpoint}/${id}`));
       setItems((current) => current.filter((item) => item.id !== id));
       if (form.id === id) setForm(emptyForm);
-      toast.success('Đã xóa dự đoán đề');
+      toast.success(`Đã xóa ${itemLabel}`);
     } catch (error) {
-      toast.error(apiErrorMessage(error, 'Không xóa được dự đoán đề'));
+      toast.error(apiErrorMessage(error, `Không xóa được ${itemLabel}`));
     }
   }
 
@@ -552,8 +554,8 @@ export function AdminPredictions() {
     <div className="space-y-6">
       <section>
         <p className="text-sm font-bold uppercase tracking-[0.18em] text-brand-600">Admin</p>
-        <h1 className="mt-2 text-3xl font-extrabold text-navy">Quản lý dự đoán đề</h1>
-        <p className="mt-2 text-slate-600">Tạo nội dung dự đoán đề, sắp xếp ưu tiên và hiển thị cho học viên.</p>
+        <h1 className="mt-2 text-3xl font-extrabold text-navy">{rapidKey ? 'Quản lý luyện thi cấp tốc' : 'Quản lý dự đoán đề'}</h1>
+        <p className="mt-2 text-slate-600">{`Tạo ${itemLabel}, sắp xếp ưu tiên và xuất bản cho học viên.`}</p>
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[460px_1fr]">
@@ -563,7 +565,7 @@ export function AdminPredictions() {
               <FileSearch size={22} />
             </div>
             <div>
-              <h2 className="text-xl font-extrabold">{form.id ? 'Sửa dự đoán' : 'Tạo dự đoán'}</h2>
+              <h2 className="text-xl font-extrabold">{form.id ? `Sửa ${itemLabel}` : `Tạo ${itemLabel}`}</h2>
               <p className="text-sm text-slate-600">Học viên chỉ thấy mục đang hiện.</p>
             </div>
           </div>
@@ -597,11 +599,11 @@ export function AdminPredictions() {
 
             <label className="space-y-2">
               <span className="text-sm font-bold text-slate-700">Mô tả ngắn</span>
-              <textarea className="input min-h-[80px]" value={form.summary} onChange={(event) => setForm((current) => ({ ...current, summary: event.target.value }))} placeholder="Tóm tắt dự đoán..." />
+              <textarea className="input min-h-[80px]" value={form.summary} onChange={(event) => setForm((current) => ({ ...current, summary: event.target.value }))} placeholder="Tóm tắt nội dung..." />
             </label>
 
             <label className="space-y-2">
-              <span className="text-sm font-bold text-slate-700">Nội dung dự đoán</span>
+              <span className="text-sm font-bold text-slate-700">Nội dung</span>
               <textarea className="input min-h-[170px]" value={form.content} onChange={(event) => setForm((current) => ({ ...current, content: event.target.value }))} placeholder="Nhập nội dung chi tiết..." />
             </label>
             <button type="button" className="btn-secondary w-full justify-center" onClick={insertCompositeTemplate}>
@@ -698,7 +700,7 @@ export function AdminPredictions() {
             <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
               <button type="button" className="btn-primary justify-center" onClick={savePrediction} disabled={saving}>
                 {form.id ? <Save size={18} /> : <Plus size={18} />}
-                {saving ? 'Đang lưu...' : form.id ? 'Cập nhật' : 'Lưu dự đoán'}
+                {saving ? 'Đang lưu...' : form.id ? 'Cập nhật' : 'Lưu nội dung'}
               </button>
               <button type="button" className="btn-secondary justify-center" onClick={resetForm}>
                 <RotateCcw size={18} />
@@ -712,19 +714,19 @@ export function AdminPredictions() {
           <div className="border-b border-brand-100 p-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <h2 className="text-xl font-extrabold">Danh sách dự đoán</h2>
-                <p className="text-sm text-slate-600">{items.length} mục dự đoán</p>
+                <h2 className="text-xl font-extrabold">{rapidKey ? 'Danh sách bài luyện' : 'Danh sách dự đoán'}</h2>
+                <p className="text-sm text-slate-600">{items.length} mục</p>
               </div>
               <label className="flex h-11 w-full items-center gap-3 rounded-xl border border-brand-100 bg-white px-4 text-slate-500 lg:max-w-[320px]">
                 <Search size={18} />
-                <input className="w-full bg-transparent text-sm text-slate-700 outline-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm dự đoán..." />
+                <input className="w-full bg-transparent text-sm text-slate-700 outline-none" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo tiêu đề..." />
               </label>
             </div>
           </div>
 
           <div className="max-h-[720px] space-y-3 overflow-y-auto p-5">
             {loading ? (
-              <div className="rounded-2xl border border-brand-100 p-10 text-center font-bold text-slate-600">Đang tải dự đoán...</div>
+              <div className="rounded-2xl border border-brand-100 p-10 text-center font-bold text-slate-600">Đang tải danh sách...</div>
             ) : filteredItems.length > 0 ? filteredItems.map((item) => (
               <article key={item.id} className="rounded-2xl border border-brand-100 p-4">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -743,7 +745,7 @@ export function AdminPredictions() {
                     <button type="button" className="rounded-xl border border-brand-100 p-3 text-slate-700 hover:border-brand-200 hover:text-brand-700" onClick={() => downloadPredictionWord(item)} title="Export Word">
                       <Download size={18} />
                     </button>
-                    <button type="button" className="rounded-xl border border-brand-100 p-3 text-slate-700 hover:border-brand-200 hover:text-brand-700" onClick={() => duplicatePrediction(item)} title="Copy sang dự đoán mới">
+                    <button type="button" className="rounded-xl border border-brand-100 p-3 text-slate-700 hover:border-brand-200 hover:text-brand-700" onClick={() => duplicatePrediction(item)} title="Sao chép nội dung">
                       <Copy size={18} />
                     </button>
                     <button type="button" className="rounded-xl border border-brand-100 p-3 text-slate-700 hover:border-brand-200 hover:text-brand-700" onClick={() => editPrediction(item)}>
@@ -756,7 +758,7 @@ export function AdminPredictions() {
                 </div>
               </article>
             )) : (
-              <div className="rounded-2xl border border-dashed border-brand-100 p-10 text-center font-bold text-slate-600">Chưa có dự đoán đề nào.</div>
+              <div className="rounded-2xl border border-dashed border-brand-100 p-10 text-center font-bold text-slate-600">Chưa có {itemLabel} nào.</div>
             )}
           </div>
         </div>

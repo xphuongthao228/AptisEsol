@@ -1,17 +1,15 @@
-﻿import { ArrowLeft, ArrowRight, BookOpen, Candy, CheckCircle2, ClipboardCheck, FileText, Headphones, Lightbulb, Lock, Mail, Mic, PenLine, PlayCircle, Puzzle, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
+﻿import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ClipboardCheck, FileText, Headphones, Lightbulb, Lock, Mail, Mic, PenLine, Puzzle, Search, ShieldCheck, X } from 'lucide-react';
 import { useMemo, useState, type MouseEvent } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useParams } from 'react-router-dom';
 import { api, unwrap } from '../../api/client';
 import { useApi } from '../../hooks/useApi';
 import { useAuthStore } from '../../store/authStore';
-import { userHasRole } from '../../utils/roles';
 import type { Lesson, SubscriptionResponse } from '../../types';
 import { formatSubscriptionDate, getSubscriptionStatus, saveSubscriptionUntil } from '../../utils/subscription';
 import './lessons-light.css';
 
 type SkillKey = 'LISTENING' | 'READING' | 'SPEAKING' | 'WRITING';
-type ResourceKind = 'VIDEO' | 'DOCUMENT';
 
 type TipItem = {
   title: string;
@@ -600,12 +598,10 @@ const selfStudyGuides: Record<SkillKey, SelfStudyGuide> = {
 
 export function Lessons() {
   const user = useAuthStore((state) => state.user);
-  const [openingVideo, setOpeningVideo] = useState(false);
   const [search, setSearch] = useState('');
   const requireLogin = useRequireLogin();
   const { skillType, tipSlug } = useParams();
   const [activeSkill, setActiveSkill] = useState<SkillKey>('READING');
-  const [resourceKind, setResourceKind] = useState<ResourceKind>('DOCUMENT');
   const [openResource, setOpenResource] = useState<LearningResource | null>(null);
   const selectedTipSkill = normalizeTipSkill(skillType);
   const current = useMemo(() => skillTips.find((item) => item.key === activeSkill) ?? skillTips[0], [activeSkill]);
@@ -615,13 +611,13 @@ export function Lessons() {
       .filter((lesson) => {
         if (lesson.status !== 'PUBLISHED') return false;
         const type = lesson.resourceType ?? 'TIP';
-        return resourceKind === 'DOCUMENT' ? type === 'DOCUMENT' || type === 'TIP' : type === 'VIDEO';
+        return type === 'DOCUMENT' || type === 'TIP';
       })
       .map(lessonToResource)
       .filter((resource) => resource.title.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi')));
-  }, [backendLessons, resourceKind, search]);
+  }, [backendLessons, search]);
 
-  const { data: subscription, loading: subscriptionLoading } = useApi<SubscriptionResponse | null>(
+  const { data: subscription } = useApi<SubscriptionResponse | null>(
     () => unwrap<SubscriptionResponse>(api.get('/payments/subscription/me')).catch(() => null),
     [user?.id, user?.proExpiresAt]
   );
@@ -633,31 +629,6 @@ export function Lessons() {
   const status = getSubscriptionStatus();
   const expireDate = subscription?.expiresAt ? new Date(subscription.expiresAt) : status.expireDate;
   const hasAccess = subscription?.active ?? status.active;
-  const hasVideoAccess = userHasRole(user, 'ADMIN') || subscription?.proActive === true;
-
-  async function openVideo(resource: LearningResource) {
-    if (!hasVideoAccess || !resource.lessonId || openingVideo) return;
-    setOpeningVideo(true);
-    const playbackWindow = window.open('about:blank', '_blank');
-    if (playbackWindow) playbackWindow.opener = null;
-    try {
-      // Recheck server-side on every open, including when Pro expired after page load.
-      const lesson = await unwrap<Lesson>(api.get(`/lessons/${resource.lessonId}`));
-      const authorized = lessonToResource(lesson);
-      if (playbackWindow && authorized.href && /^https:\/\//i.test(authorized.href)) {
-        playbackWindow.location.replace(authorized.href);
-      } else {
-        playbackWindow?.close();
-        setOpenResource(authorized);
-      }
-    } catch (error) {
-      playbackWindow?.close();
-      const httpStatus = (error as { response?: { status?: number } })?.response?.status;
-      toast.error(httpStatus === 403 ? 'Video chỉ dành cho tài khoản Pro còn hạn. Vui lòng gia hạn để xem.' : 'Không mở được video. Vui lòng thử lại.');
-    } finally {
-      setOpeningVideo(false);
-    }
-  }
 
   if (selectedTipSkill === 'LISTENING' && tipSlug === 'cau-15') {
     return <ListeningQuestion15TipPage />;
@@ -674,24 +645,6 @@ export function Lessons() {
       </Link>
 
       <section className="tips-navy-hero lessons-halloween-hero mobile-page-heading relative overflow-hidden rounded-[28px] bg-[linear-gradient(135deg,#2c0b55_0%,#72204b_54%,#f97316_130%)] p-6 text-white shadow-soft sm:p-8">
-        <div className="halloween-web halloween-web-left" aria-hidden="true" />
-        <div className="halloween-web halloween-web-right" aria-hidden="true" />
-        <span className="lessons-halloween-bat lessons-halloween-bat-one" aria-hidden="true" />
-        <span className="lessons-halloween-bat lessons-halloween-bat-two" aria-hidden="true" />
-        <div className="lessons-halloween-pumpkin" aria-hidden="true">
-          <Headphones size={30} />
-        </div>
-        <div className="lessons-halloween-ghost" aria-hidden="true">
-          <BookOpen size={24} />
-        </div>
-        <div className="lessons-halloween-candy lessons-halloween-candy-one" aria-hidden="true">
-          <Candy size={21} />
-        </div>
-        <div className="lessons-halloween-candy lessons-halloween-candy-two" aria-hidden="true">
-          <Candy size={18} />
-        </div>
-        <Sparkles className="lessons-halloween-sparkle lessons-halloween-sparkle-one" size={18} aria-hidden="true" />
-        <Sparkles className="lessons-halloween-sparkle lessons-halloween-sparkle-two" size={15} aria-hidden="true" />
         <p className="lessons-halloween-kicker relative z-10 text-xs font-extrabold uppercase tracking-[0.35em]">Thư viện mẹo Aptis</p>
         <div className="relative z-10 mt-4 grid gap-6 lg:grid-cols-[1fr_320px] lg:items-end">
           <div>
@@ -726,8 +679,8 @@ export function Lessons() {
       )}
 
       <label className="lesson-search flex min-h-14 items-center gap-3 rounded-2xl border border-brand-100 bg-white px-4 text-slate-500">
-        <Search size={21} aria-hidden="true" /><span className="sr-only">Tìm tài liệu và video trong kỹ năng đang chọn</span>
-        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tài liệu, video bài học..." className="lesson-search-input min-w-0 flex-1 bg-transparent py-4 text-base text-navy outline-none" />
+        <Search size={21} aria-hidden="true" /><span className="sr-only">Tìm tài liệu trong kỹ năng đang chọn</span>
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm tài liệu, bài học..." className="lesson-search-input min-w-0 flex-1 bg-transparent py-4 text-base text-navy outline-none" />
       </label>
       <section className="lesson-skill-selector grid gap-3 md:grid-cols-4">
         {skillTips.map((skill) => (
@@ -751,50 +704,22 @@ export function Lessons() {
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-brand-600">Kho học liệu {current.label}</p>
-            <h2 className="mt-2 text-2xl font-extrabold text-navy">Video và tài liệu ôn tập</h2>
+            <h2 className="mt-2 text-2xl font-extrabold text-navy">Tài liệu ôn tập</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-              Chọn loại học liệu để xem nhanh video hướng dẫn hoặc tài liệu tóm tắt theo kỹ năng đang chọn.
+              Chọn kỹ năng để xem tài liệu và mẹo ôn tập.
             </p>
-          </div>
-          <div className="lessons-resource-toggle grid grid-cols-2 rounded-2xl border border-brand-100 bg-sky-50 p-1">
-            {([
-              { key: 'VIDEO', label: 'Video', icon: <PlayCircle size={17} /> },
-              { key: 'DOCUMENT', label: 'Tài liệu', icon: <FileText size={17} /> }
-            ] as const).map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setResourceKind(item.key)}
-                aria-pressed={resourceKind === item.key}
-                className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold transition ${
-                  resourceKind === item.key ? 'bg-brand-600 text-white shadow-soft' : 'text-slate-700 hover:bg-white'
-                }`}
-              >
-                {item.icon}
-                {item.label}
-              </button>
-            ))}
           </div>
         </div>
 
-        {resourceKind === 'VIDEO' && subscriptionLoading ? (
-          <p role="status" className="py-8 text-center text-slate-600">Đang kiểm tra quyền xem video...</p>
-        ) : resourceKind === 'VIDEO' && !hasVideoAccess ? (
-          <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
-            <Lock className="mx-auto text-amber-700" size={28} />
-            <h3 className="mt-3 text-lg font-extrabold text-navy">Video dành cho Pro</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Bạn cần đăng ký Pro còn thời hạn để xem video hướng dẫn.</p>
-            <Link to={user ? '/app/renewal' : '/login'} className="btn-primary mt-4">{user ? 'Đăng ký / gia hạn Pro' : 'Đăng nhập để xem'}</Link>
-          </div>
-        ) : resources.length > 0 ? (
+        {resources.length > 0 ? (
           <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {resources.map((resource) => (
-              <ResourceCard key={resource.lessonId ?? resource.title} resource={resource} kind={resourceKind} onOpen={resourceKind === 'VIDEO' ? openVideo : setOpenResource} disabled={resourceKind === 'VIDEO' && openingVideo} />
+              <ResourceCard key={resource.lessonId ?? resource.title} resource={resource} onOpen={setOpenResource} />
             ))}
           </div>
         ) : (
           <div className="lessons-empty-state mt-5 rounded-2xl border border-dashed border-brand-100 bg-sky-50 p-8 text-center">
-            <p className="font-extrabold text-white drop-shadow">{search ? 'Không tìm thấy bài học phù hợp' : `Chưa có ${resourceKind === 'VIDEO' ? 'video' : 'tài liệu'} cho ${current.label}`}</p>
+            <p className="font-extrabold text-white drop-shadow">{search ? 'Không tìm thấy bài học phù hợp' : `Chưa có tài liệu cho ${current.label}`}</p>
             <p className="mt-2 text-sm text-white/75">{search ? 'Thử từ khóa khác hoặc chọn kỹ năng khác.' : 'Nội dung sẽ được cập nhật tại đây.'}</p>
           </div>
         )}
@@ -867,24 +792,6 @@ function TipLandingPage({ skill }: { skill: SkillKey }) {
       </Link>
 
       <section className="tips-landing-hero lessons-halloween-hero mobile-page-heading relative overflow-hidden rounded-[28px] bg-transparent p-6 text-slate-950 sm:p-8">
-        <div className="halloween-web halloween-web-left" aria-hidden="true" />
-        <div className="halloween-web halloween-web-right" aria-hidden="true" />
-        <span className="lessons-halloween-bat lessons-halloween-bat-one" aria-hidden="true" />
-        <span className="lessons-halloween-bat lessons-halloween-bat-two" aria-hidden="true" />
-        <div className="lessons-halloween-pumpkin" aria-hidden="true">
-          <Headphones size={30} />
-        </div>
-        <div className="lessons-halloween-ghost" aria-hidden="true">
-          <BookOpen size={24} />
-        </div>
-        <div className="lessons-halloween-candy lessons-halloween-candy-one" aria-hidden="true">
-          <Candy size={21} />
-        </div>
-        <div className="lessons-halloween-candy lessons-halloween-candy-two" aria-hidden="true">
-          <Candy size={18} />
-        </div>
-        <Sparkles className="lessons-halloween-sparkle lessons-halloween-sparkle-one" size={18} aria-hidden="true" />
-        <Sparkles className="lessons-halloween-sparkle lessons-halloween-sparkle-two" size={15} aria-hidden="true" />
         <p className="tips-landing-copy-black relative z-10 text-xs font-extrabold uppercase tracking-[0.28em] text-white" style={{ color: '#ffffff', WebkitTextFillColor: '#ffffff' }}>Mẹo thi Aptis</p>
         <h1 className="tips-landing-copy-black relative z-10 mt-3 max-w-3xl text-3xl font-extrabold text-white sm:text-4xl" style={{ color: '#ffffff', WebkitTextFillColor: '#ffffff' }}>{data.title}</h1>
         <p className="tips-landing-copy-black relative z-10 mt-3 max-w-3xl text-sm font-extrabold leading-6 text-white sm:text-base" style={{ color: '#ffffff', WebkitTextFillColor: '#ffffff' }}>
@@ -960,15 +867,6 @@ function SelfStudyGuidePage({ skill }: { skill: SkillKey }) {
       </Link>
 
       <section className="lessons-halloween-hero mobile-page-heading relative overflow-hidden rounded-[28px] bg-[linear-gradient(135deg,#2c0b55_0%,#72204b_54%,#f97316_130%)] p-6 text-white shadow-soft sm:p-8">
-        <div className="halloween-web halloween-web-left" aria-hidden="true" />
-        <div className="halloween-web halloween-web-right" aria-hidden="true" />
-        <span className="lessons-halloween-bat lessons-halloween-bat-one" aria-hidden="true" />
-        <span className="lessons-halloween-bat lessons-halloween-bat-two" aria-hidden="true" />
-        <div className="lessons-halloween-pumpkin" aria-hidden="true">
-          {skillInfo.icon}
-        </div>
-        <Sparkles className="lessons-halloween-sparkle lessons-halloween-sparkle-one" size={18} aria-hidden="true" />
-        <Sparkles className="lessons-halloween-sparkle lessons-halloween-sparkle-two" size={15} aria-hidden="true" />
         <p className="relative z-10 text-xs font-extrabold uppercase tracking-[0.32em] text-orange-100">Hướng dẫn cách học</p>
         <h1 className="relative z-10 mt-3 max-w-3xl text-3xl font-extrabold sm:text-5xl">{guide.title}</h1>
         <p className="relative z-10 mt-3 max-w-2xl text-base font-bold leading-7 text-white/90">{guide.subtitle}</p>
@@ -1033,9 +931,7 @@ function normalizeResourceUrl(value: string | null | undefined) {
   return `https://${trimmed}`;
 }
 
-function ResourceCard({ resource, kind, onOpen, disabled = false }: { resource: LearningResource; kind: ResourceKind; onOpen: (resource: LearningResource) => void; disabled?: boolean }) {
-  const icon = kind === 'VIDEO' ? <PlayCircle size={52} /> : <FileText size={52} />;
-  const actionText = kind === 'VIDEO' ? 'Xem video' : 'Mở tài liệu';
+function ResourceCard({ resource, onOpen }: { resource: LearningResource; onOpen: (resource: LearningResource) => void }) {
 
   const content = (
     <article className="lesson-resource-card group flex h-full min-h-[292px] flex-col overflow-hidden rounded-xl border border-brand-100 bg-white transition hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-soft">
@@ -1043,23 +939,19 @@ function ResourceCard({ resource, kind, onOpen, disabled = false }: { resource: 
         <span className="absolute left-3 top-3 rounded-full bg-amber-400 px-3 py-1 text-xs font-extrabold text-white">
           {resource.meta}
         </span>
-        <div className={`grid h-28 w-28 place-items-center rounded-xl shadow-lift ${kind === 'VIDEO' ? 'bg-rose-500 text-white' : 'bg-brand-500 text-navy'}`}>
-          {icon}
+        <div className="grid h-28 w-28 place-items-center rounded-xl bg-brand-500 text-navy shadow-lift">
+          <FileText size={52} />
         </div>
       </div>
       <div className="border-t border-brand-100 px-4 py-4 text-center">
         <h3 className="line-clamp-2 min-h-11 text-base font-extrabold leading-6 text-navy">{resource.title}</h3>
         <p className="mt-2 line-clamp-2 text-xs font-semibold leading-5 text-slate-600">{resource.description}</p>
         <span className="mt-3 inline-flex items-center justify-center gap-2 text-sm font-extrabold text-brand-600">
-          {actionText} <ArrowRight size={15} />
+          Mở tài liệu <ArrowRight size={15} />
         </span>
       </div>
     </article>
   );
-
-  if (kind === 'VIDEO') {
-    return <button type="button" disabled={disabled} className="text-left disabled:cursor-wait disabled:opacity-60" onClick={() => onOpen(resource)}>{content}</button>;
-  }
 
   if (resource.href) {
     return <a href={resource.href} target="_blank" rel="noreferrer">{content}</a>;
@@ -1087,7 +979,7 @@ function ResourceModal({ resource, onClose }: { resource: LearningResource; onCl
           </button>
         </div>
         <div className="max-h-[68vh] overflow-y-auto p-5">
-          {resource.href && /^https:\/\//i.test(resource.href) && <a href={resource.href} target="_blank" rel="noreferrer" className="btn-primary mb-4">Mở video <ArrowRight size={16} /></a>}
+          {resource.href && /^https:\/\//i.test(resource.href) && <a href={resource.href} target="_blank" rel="noreferrer" className="btn-primary mb-4">Mở tài liệu <ArrowRight size={16} /></a>}
           <div className="whitespace-pre-line rounded-2xl bg-sky-50 p-5 text-sm font-semibold leading-7 text-slate-700">
             {resource.content || resource.description || 'Chưa có nội dung tài liệu.'}
           </div>

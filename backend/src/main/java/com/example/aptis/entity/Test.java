@@ -21,7 +21,7 @@ import lombok.Setter;
         @jakarta.persistence.Index(name = "idx_tests_status", columnList = "status"),
         @jakarta.persistence.Index(name = "idx_tests_mode", columnList = "mode")
 })
-public class Test extends BaseEntity {
+public class Test extends FeaturedEntity {
     @Column(nullable = false)
     private String title;
 
@@ -39,8 +39,6 @@ public class Test extends BaseEntity {
     @Column(length = 20)
     private TestMode mode = TestMode.PRACTICE;
 
-    @Column(nullable = false)
-    private boolean featured = false;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "skill_id", nullable = false)

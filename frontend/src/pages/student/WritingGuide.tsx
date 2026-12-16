@@ -12,7 +12,7 @@ const connectors = [['because', 'vì'], ['so', 'vì vậy'], ['for example', 'v�
 
 export function WritingGuide() {
   return (
-    <div className="grid items-start gap-4 text-[#18244b] xl:grid-cols-[minmax(0,1fr)_260px]">
+    <div className="writing-guide grid items-start gap-4 text-[#18244b] xl:grid-cols-[minmax(0,1fr)_260px]">
       <div className="min-w-0 space-y-4">
         <header className="writing-guide-banner relative flex items-center gap-4 overflow-hidden rounded-2xl border border-pink-100 bg-gradient-to-r from-rose-50 via-white to-purple-50 p-5">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pink-500 to-rose-400 text-white shadow-sm"><NotebookPen size={30} /></span>

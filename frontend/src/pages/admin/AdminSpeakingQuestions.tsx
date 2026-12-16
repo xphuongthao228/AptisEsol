@@ -20,7 +20,7 @@ function entries(test: Test, question: Question): Entry[] {
   const items = nested ? data!.questions as unknown[] : [data || { question: question.content }];
   return items.map((raw, index) => ({ key: `${question.id}:${index}`, question, test, template: data, item: typeof raw === 'string' ? { question: raw } : raw as Item, index, part, nested }));
 }
-function payload(q: Question, content: string) { return { testId: q.testId, type: q.type, content, topic: q.topic, audioUrl: q.audioUrl, scriptText: q.scriptText, explanation: q.explanation, points: q.points, sortOrder: q.sortOrder, featured: q.featured, answers: q.answers.map(a => ({ content: a.content, correct: a.correct, sortOrder: a.sortOrder })) }; }
+function payload(q: Question, content: string) { return { testId: q.testId, type: q.type, content, topic: q.topic, audioUrl: q.audioUrl, scriptText: q.scriptText, explanation: q.explanation, points: q.points, sortOrder: q.sortOrder, featured: q.featured, fireLevel: q.fireLevel, answers: q.answers.map(a => ({ content: a.content, correct: a.correct, sortOrder: a.sortOrder })) }; }
 
 export function AdminSpeakingQuestions() {
   const [tests, setTests] = useState<Test[]>([]);

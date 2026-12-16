@@ -36,12 +36,12 @@ public class DiscountController {
  public ApiResponse<List<AvailableDiscount>> available(){
   Instant now = Instant.now();
   return ApiResponse.ok(codes.findByActiveTrueAndStartsAtLessThanEqualAndEndsAtGreaterThanOrderByEndsAtAsc(now, now)
-   .stream().filter(item -> !"PRO_DAYS".equals(item.getType())).map(item -> new AvailableDiscount(item.getCode(), item.getType(), item.getValue(), item.getEndsAt())).toList());
+   .stream().filter(item -> !item.isExhausted() && !"PRO_DAYS".equals(item.getType())).map(item -> new AvailableDiscount(item.getCode(), item.getType(), item.getValue(), item.getEndsAt())).toList());
  }
- public record DiscountRequest(@NotBlank @Pattern(regexp="[A-Za-z0-9_-]{2,40}") String code,@NotBlank String type,@NotNull @Min(1) Integer value,@NotNull Instant startsAt,@NotNull Instant endsAt,boolean active) {}
+ public record DiscountRequest(@NotBlank @Pattern(regexp="[A-Za-z0-9_-]{2,40}") String code,@NotBlank String type,@NotNull @Min(1) Integer value,@NotNull Instant startsAt,@NotNull Instant endsAt,boolean active,@Min(1) Integer usageLimit) {}
  @GetMapping public ApiResponse<List<DiscountCode>> list(){return ApiResponse.ok(codes.findAll(org.springframework.data.domain.Sort.by("id").descending()));}
  @PostMapping @Transactional public ApiResponse<DiscountCode> create(@Valid @RequestBody DiscountRequest r){return save(new DiscountCode(),r);}
- @PutMapping("/{id}") @Transactional public ApiResponse<DiscountCode> update(@PathVariable Long id,@Valid @RequestBody DiscountRequest r){return save(codes.findById(id).orElseThrow(()->new IllegalArgumentException("Không tìm thấy mã.")),r);}
+ @PutMapping("/{id}") @Transactional public ApiResponse<DiscountCode> update(@PathVariable Long id,@Valid @RequestBody DiscountRequest r){return save(codes.findLockedById(id).orElseThrow(()->new IllegalArgumentException("Không tìm thấy mã.")),r);}
  private ApiResponse<DiscountCode> save(DiscountCode item,DiscountRequest r){
   if(!List.of("PERCENT","FIXED","PRO_DAYS").contains(r.type()) || ("PERCENT".equals(r.type()) && r.value()>99)) throw new IllegalArgumentException("Phần trăm phải từ 1 đến 99.");
   if("PRO_DAYS".equals(r.type()) && r.value()>3650) throw new IllegalArgumentException("Số ngày Pro phải từ 1 đến 3650.");
@@ -49,6 +49,8 @@ public class DiscountController {
   String code=DiscountService.normalize(r.code());
   if(code.startsWith("REF")) throw new IllegalArgumentException("Tiền tố REF dành cho mã giới thiệu.");
   codes.findByCode(code).ifPresent(existing->{if(!existing.getId().equals(item.getId())) throw new IllegalArgumentException("Mã giảm giá đã tồn tại.");});
+  if(r.usageLimit()!=null && r.usageLimit()<item.getUsedCount()) throw new IllegalArgumentException("Số lượt tối đa không được nhỏ hơn số lượt đã dùng.");
+  item.setUsageLimit(r.usageLimit());
   item.setCode(code);item.setType(r.type());item.setValue(r.value());item.setStartsAt(r.startsAt());item.setEndsAt(r.endsAt());item.setActive(r.active());
   return ApiResponse.ok(codes.save(item));
  }

@@ -16,8 +16,7 @@ type RetryableRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
 };
 
-let refreshPromise: Promise<AuthResponse> | null = null;
-let sessionPromise: Promise<AuthResponse> | null = null;
+let renewPromise: Promise<AuthResponse> | null = null;
 
 publicApi.interceptors.request.use((config) => {
   delete config.headers.Authorization;
@@ -72,92 +71,53 @@ function isPublicAuthRequest(method: string, url: string) {
     );
 }
 
+function renewSession(failedToken?: string): Promise<AuthResponse> {
+  if (renewPromise) return renewPromise;
+  const renew = async () => {
+    // Another tab may have rotated the token while this tab was suspended.
+    const previous = useAuthStore.getState();
+    await useAuthStore.persist.rehydrate();
+    const current = useAuthStore.getState();
+    if (current.user && current.accessToken && current.refreshToken
+      && current.accessToken !== (failedToken ?? previous.accessToken)
+      && !shouldRefreshAccessToken(current.accessToken)) {
+      return { user: current.user, accessToken: current.accessToken, refreshToken: current.refreshToken };
+    }
+
+    let data: AuthResponse;
+    if (current.refreshToken) {
+      try {
+        data = await refreshAccessToken(current.refreshToken);
+      } catch (error) {
+        if (!axios.isAxiosError(error) || ![400, 401].includes(error.response?.status ?? 0)) throw error;
+        data = await restoreCookieSession();
+      }
+    } else {
+      data = await restoreCookieSession();
+    }
+    const latest = useAuthStore.getState();
+    if (latest.accessToken === current.accessToken && latest.refreshToken === current.refreshToken) latest.setAuth(data);
+    return data;
+  };
+  const pending = Promise.resolve(navigator.locks ? navigator.locks.request('aptis-session-renewal', renew) : renew())
+    .finally(() => { renewPromise = null; });
+  renewPromise = pending;
+  return pending;
+}
+
 api.interceptors.request.use(async (config) => {
   const { accessToken, refreshToken } = useAuthStore.getState();
   let token = accessToken;
-
-  if (isPublicRequest(config)) {
-    if (refreshToken && (!token || shouldRefreshAccessToken(token))) {
-      try {
-        refreshPromise ??= refreshAccessToken(refreshToken);
-        const data = await refreshPromise;
-        useAuthStore.setState({
-          user: data.user,
-          accessToken: data.accessToken,
-          refreshToken: data.refreshToken
-        });
-        token = data.accessToken;
-      } catch {
-        token = null;
-      } finally {
-        refreshPromise = null;
-      }
-    }
-
-    if (!token && (accessToken || refreshToken)) {
-      try {
-        sessionPromise ??= restoreCookieSession();
-        const data = await sessionPromise;
-        useAuthStore.setState({
-          user: data.user,
-          accessToken: data.accessToken,
-          refreshToken: data.refreshToken
-        });
-        token = data.accessToken;
-      } catch {
-        // Public requests may continue anonymously when no session can be restored.
-      } finally {
-        sessionPromise = null;
-      }
-    }
-
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    } else {
-      delete config.headers.Authorization;
-    }
-    return config;
-  }
-
-  if (refreshToken && (!token || shouldRefreshAccessToken(token))) {
+  const publicRequest = isPublicRequest(config);
+  if ((!token || shouldRefreshAccessToken(token)) && (!publicRequest || token || refreshToken)) {
     try {
-      refreshPromise ??= refreshAccessToken(refreshToken);
-      const data = await refreshPromise;
-      useAuthStore.setState({
-        user: data.user,
-        accessToken: data.accessToken,
-        refreshToken: data.refreshToken
-      });
-      token = data.accessToken;
+      token = (await renewSession(token ?? undefined)).accessToken;
     } catch {
-      token = null;
-    } finally {
-      refreshPromise = null;
+      token = useAuthStore.getState().accessToken;
     }
   }
-
-  if (!token) {
-    try {
-      sessionPromise ??= restoreCookieSession();
-      const data = await sessionPromise;
-      useAuthStore.setState({
-        user: data.user,
-        accessToken: data.accessToken,
-        refreshToken: data.refreshToken
-      });
-      token = data.accessToken;
-    } catch {
-      // Let the protected request continue and surface the original 401.
-    } finally {
-      sessionPromise = null;
-    }
-  }
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  } else {
-    delete config.headers.Authorization;
-  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  else delete config.headers.Authorization;
   return config;
 });
 
@@ -172,7 +132,6 @@ api.interceptors.response.use(
       if (hadSession) window.dispatchEvent(new Event('aptis:session-replaced'));
       return Promise.reject(error);
     }
-    const { refreshToken } = useAuthStore.getState();
     const url = originalRequest?.url ?? '';
     const canRetry =
       status === 401 &&
@@ -194,35 +153,13 @@ api.interceptors.response.use(
     originalRequest._retry = true;
 
     try {
-      // Gom các request 401 chạy đồng thời vào cùng một lần refresh.
-      let data: AuthResponse | null = null;
-
-      if (refreshToken) {
-        try {
-          data = await (refreshPromise ??= refreshAccessToken(refreshToken));
-        } catch {
-          refreshPromise = null;
-        }
-      }
-
-      data ??= await (sessionPromise ??= restoreCookieSession());
-
-      // Chỉ cập nhật phiên khi refresh thành công.
-      useAuthStore.setState({
-        user: data.user,
-        accessToken: data.accessToken,
-        refreshToken: data.refreshToken
-      });
-
+      const authorization = originalRequest.headers.Authorization;
+      const failedToken = typeof authorization === 'string' ? authorization.replace(/^Bearer /, '') : undefined;
+      const data = await renewSession(failedToken);
       originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
       return api(originalRequest);
     } catch {
-      // Preserve the protected request's 401 if session recovery fails.
-      // A refresh endpoint's 400 must not look like a data validation error.
       return Promise.reject(error);
-    } finally {
-      refreshPromise = null;
-      sessionPromise = null;
     }
   }
 );
@@ -244,15 +181,8 @@ async function restoreCookieSession() {
 
   // The access cookie can expire before the HttpOnly refresh cookie.
   // Send no body so the backend reads the refresh token from that cookie.
-  try {
-    const response = await authApi.post<ApiResponse<AuthResponse>>('/auth/refresh-token');
-    return response.data.data;
-  } catch (error) {
-    if (axios.isAxiosError(error) && [400, 401].includes(error.response?.status ?? 0)) {
-      useAuthStore.getState().clearAuth();
-    }
-    throw error;
-  }
+  const response = await authApi.post<ApiResponse<AuthResponse>>('/auth/refresh-token');
+  return response.data.data;
 }
 
 function shouldRefreshAccessToken(token: string) {

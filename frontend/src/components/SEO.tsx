@@ -87,9 +87,11 @@ export function getSeoByPath(pathname: string, isAdmin = false): SEOProps {
     return { title: 'Bảng quản trị', description: 'Khu vực quản trị nội dung và người dùng của LingoMaster Aptis.', robots: 'noindex, nofollow' };
   }
 
+  if (pathname.includes('/app/video-lessons')) return { title: 'Bài giảng video Aptis', description: 'Xem bài giảng Aptis và Grammar, chọn bài và theo dõi tiến độ học.' };
   if (pathname.includes('/app/lessons')) return { title: 'Tài liệu và mẹo học Aptis', description: 'Học mẹo Listening, Reading, Speaking và Writing kèm tài liệu ôn tập Aptis theo từng kỹ năng.' };
   if (pathname.includes('/app/mock-tests') || pathname.includes('/app/exams')) return { title: 'Thi thử Aptis online', description: 'Làm đề thi thử Aptis theo Full Test, Speaking, Listening, Grammar, Reading và Writing với giao diện mô phỏng bài thi.' };
   if (pathname.includes('/app/tests')) return { title: 'Luyện tập Aptis online', description: 'Luyện câu hỏi Aptis theo kỹ năng, xem đáp án và theo dõi tiến độ học tập.' };
+  if (pathname.includes('/app/rapid-keys')) return { title: 'Luyện Key cấp tốc Aptis', description: 'Ôn Key Aptis cấp tốc theo kỹ năng và luyện các câu hỏi trọng tâm.' };
   if (pathname.includes('/app/predictions')) return { title: 'Dự đoán đề Aptis', description: 'Cập nhật dự đoán đề và chủ đề Aptis để học viên ôn tập có trọng tâm.' };
   if (pathname.includes('/app/renewal')) return { title: 'Gia hạn tài khoản Aptis', description: 'Gia hạn quyền truy cập LingoMaster Aptis và tiếp tục học tài liệu ôn thi.' };
   if (pathname.includes('/app/contact')) return { title: 'Liên hệ hỗ trợ Aptis', description: 'Liên hệ hỗ trợ tài khoản, bài học và nội dung ôn thi Aptis.' };

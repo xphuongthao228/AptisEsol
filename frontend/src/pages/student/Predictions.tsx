@@ -51,7 +51,9 @@ type PredictionPart = 1 | 2 | 3 | 4;
 
 const predictionParts: PredictionPart[] = [1, 2, 3, 4];
 
-export function Predictions() {
+export function Predictions({ rapidKey = false }: { rapidKey?: boolean }) {
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [items, setItems] = useState<Prediction[]>([]);
   const [activeSkill, setActiveSkill] = useState<SkillType | 'ALL'>('ALL');
   const [loading, setLoading] = useState(true);
@@ -60,15 +62,17 @@ export function Predictions() {
     async function loadPredictions() {
       try {
         setLoading(true);
-        setItems(await unwrap<Prediction[]>(api.get('/predictions?publishedOnly=true')));
+        setLoadError(false);
+        setItems(await unwrap<Prediction[]>(api.get(rapidKey ? '/rapid-keys' : '/predictions?publishedOnly=true')));
       } catch {
         setItems([]);
+        setLoadError(true);
       } finally {
         setLoading(false);
       }
     }
     loadPredictions();
-  }, []);
+  }, [rapidKey, loadAttempt]);
 
   const visibleItems = useMemo(() => {
     if (activeSkill === 'ALL') return items;
@@ -79,29 +83,18 @@ export function Predictions() {
     <div className="predictions-page student-decor-page space-y-6">
       <section className="card overflow-hidden">
         <div className="prediction-halloween-hero grid gap-6 bg-[linear-gradient(135deg,#06204a,#0057d9)] p-7 text-white lg:grid-cols-[1fr_300px] lg:items-center">
-          <div className="prediction-halloween-scene" aria-hidden="true">
-            <span className="prediction-halloween-web prediction-halloween-web-left" />
-            <span className="prediction-halloween-web prediction-halloween-web-right" />
-            <span className="prediction-halloween-sparkles" />
-            <span className="prediction-halloween-bat prediction-halloween-bat-one" />
-            <span className="prediction-halloween-bat prediction-halloween-bat-two" />
-            <span className="prediction-halloween-candy prediction-halloween-candy-one" />
-            <span className="prediction-halloween-candy prediction-halloween-candy-two" />
-            <span className="prediction-halloween-ghost"><i /></span>
-            <span className="prediction-halloween-pumpkin"><i /></span>
-          </div>
           <div className="relative z-[1]">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-extrabold text-brand-100">
               <FileSearch size={18} />
-              Dự đoán đề
+              {rapidKey ? 'Ôn thi Aptis' : 'Dự đoán đề'}
             </span>
-            <h1 className="mt-5 text-3xl font-extrabold md:text-4xl">Trọng tâm ôn thi Aptis</h1>
+            <h1 className="mt-5 text-3xl font-extrabold md:text-4xl">{rapidKey ? 'Luyện Key cấp tốc' : 'Trọng tâm ôn thi Aptis'}</h1>
             <p className="mt-3 max-w-2xl text-lg text-slate-300">
-              Xem các chủ đề, dạng bài và gợi ý ôn tập mới nhất do admin cập nhật.
+              {rapidKey ? 'Ôn theo kỹ năng và luyện ngay các câu hỏi trong từng bộ Key.' : 'Xem các chủ đề, dạng bài và gợi ý ôn tập mới nhất do admin cập nhật.'}
             </p>
           </div>
           <div className="relative z-[1] rounded-2xl border border-white/10 bg-white/10 p-5">
-            <p className="text-sm text-slate-300">Tổng số mục đang hiện</p>
+            <p className="text-sm text-slate-300">{rapidKey ? 'Bài luyện đã xuất bản' : 'Tổng số mục đang hiện'}</p>
             <p className="mt-2 text-4xl font-extrabold">{items.length}</p>
           </div>
         </div>
@@ -124,15 +117,20 @@ export function Predictions() {
       </section>
 
       {loading ? (
-        <div className="card p-10 text-center font-bold text-slate-600">Đang tải dự đoán đề...</div>
+        <div className="card p-10 text-center font-bold text-slate-600">Đang tải nội dung...</div>
+      ) : loadError ? (
+        <div className="card p-10 text-center" role="alert">
+          <p>Chưa tải được nội dung.</p>
+          <button type="button" className="btn-primary mt-3" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Thử lại</button>
+        </div>
       ) : visibleItems.length > 0 ? (
         <section className="grid gap-5 lg:grid-cols-2">
-          {visibleItems.map((item) => <PredictionCard key={item.id} item={item} />)}
+          {visibleItems.map((item) => <PredictionCard key={item.id} item={item} rapidKey={rapidKey} />)}
         </section>
       ) : (
         <div className="card p-10 text-center">
           <Sparkles className="mx-auto text-brand-600" />
-          <h2 className="mt-4 text-xl font-extrabold">Chưa có dự đoán đề</h2>
+          <h2 className="mt-4 text-xl font-extrabold">{rapidKey ? 'Chưa có bài luyện cấp tốc' : 'Chưa có dự đoán đề'}</h2>
           <p className="mt-2 text-slate-600">Admin chưa đăng nội dung cho mục này.</p>
         </div>
       )}
@@ -140,7 +138,7 @@ export function Predictions() {
   );
 }
 
-function PredictionCard({ item }: { item: Prediction }) {
+function PredictionCard({ item, rapidKey }: { item: Prediction; rapidKey: boolean }) {
   const parsed = parsePredictionContent(item.content);
   const groupedLinks = groupLinksBySectionAndPart(parsed.links);
   const ungroupedLinks = parsed.links.filter((link) => !link.section);
@@ -166,7 +164,7 @@ function PredictionCard({ item }: { item: Prediction }) {
         <div className="prediction-links-box mt-5 rounded-2xl border border-brand-100 bg-brand-50/50 p-4">
           <div className="mb-3 flex items-center gap-2 text-sm font-extrabold text-brand-800">
             <Link2 size={17} />
-            Câu hỏi được dự đoán
+            {rapidKey ? 'Câu hỏi luyện tập' : 'Câu hỏi được dự đoán'}
           </div>
           <div className="space-y-4">
             {predictionSections.map((section) => groupedLinks[section].length > 0 ? (

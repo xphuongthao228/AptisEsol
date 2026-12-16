@@ -21,6 +21,9 @@ import lombok.Setter;
         @Index(name = "idx_predictions_priority", columnList = "priority")
 })
 public class Prediction extends BaseEntity {
+    @Column
+    private Boolean rapidKey;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private SkillType skill;

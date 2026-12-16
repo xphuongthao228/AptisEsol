@@ -84,6 +84,7 @@ export interface Test {
   status: string;
   mode: TestMode;
   featured: boolean;
+  fireLevel?: number;
   questionCount: number;
 }
 
@@ -95,6 +96,7 @@ export interface Answer {
 }
 
 export interface Question {
+  draft?: boolean;
   id: number;
   testId: number;
   type: QuestionType;
@@ -106,6 +108,7 @@ export interface Question {
   points: number;
   sortOrder: number;
   featured: boolean;
+  fireLevel?: number;
   answers: Answer[];
 }
 

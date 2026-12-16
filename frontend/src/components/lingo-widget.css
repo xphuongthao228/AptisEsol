@@ -80,14 +80,15 @@
 @media (max-width: 767px) {
   .floating-lingo-robot {
     right: 10px;
-    bottom: calc(150px + env(safe-area-inset-bottom));
-    width: 104px;
-    height: 104px;
+    bottom: calc(var(--student-nav-height, 8px) + 12px + env(safe-area-inset-bottom));
+    width: 56px;
+    height: 56px;
   }
-}
-
-@media (max-width: 480px) {
-  .floating-lingo-robot { bottom: calc(194px + env(safe-area-inset-bottom)); }
+  .lingo-robot-bubble::after { right: 14px; }
+  .lingo-robot-dismiss { width: 36px; height: 36px; }
+  .student-shell:has(:is(input, textarea, [contenteditable="true"]):focus) .floating-lingo-robot {
+    display: none;
+  }
 }
 
 .lingo-robot-launcher {

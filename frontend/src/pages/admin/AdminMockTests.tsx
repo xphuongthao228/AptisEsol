@@ -1,4 +1,5 @@
-import { Copy, Download, FileCheck, Pencil, Plus, RotateCcw, Save, Search, Star, Trash2, UploadCloud } from 'lucide-react';
+import { Flames, FireSelect, fireLevel } from '../../components/FireLevel';
+import { Copy, Download, FileCheck, Pencil, Plus, RotateCcw, Save, Search, Trash2, UploadCloud } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -18,6 +19,7 @@ type AdminMockTest = {
   minutes: string;
   status: MockStatus;
   featured: boolean;
+  fireLevel?: number;
   updatedAt: string;
 };
 
@@ -34,6 +36,7 @@ type ApiMockTest = {
   minutes?: string;
   status: MockStatus;
   featured?: boolean;
+  fireLevel?: number;
   updatedAt?: string;
 };
 
@@ -215,6 +218,7 @@ function fromApiMockTest(item: ApiMockTest): AdminMockTest {
     minutes: item.minutes ?? '',
     status: item.status,
     featured: Boolean(item.featured || hasFeaturedMarker(description)),
+    fireLevel: item.fireLevel,
     updatedAt: item.updatedAt?.slice(0, 10) ?? today()
   };
 }
@@ -233,7 +237,7 @@ function isSameMockTest(left: Pick<AdminMockTest, 'id' | 'externalId' | 'skill' 
 
 function preserveFeaturedFromStored(next: AdminMockTest, storedItems: AdminMockTest[]) {
   const stored = storedItems.find((item) => isSameMockTest(item, next));
-  return { ...next, featured: Boolean(next.featured || stored?.featured) };
+  return next.fireLevel != null ? next : { ...next, featured: Boolean(next.featured || stored?.featured) };
 }
 
 function mergeApiAndStoredMockTests(apiItems: AdminMockTest[], storedItems: AdminMockTest[]) {
@@ -248,7 +252,7 @@ function mergeApiAndStoredMockTests(apiItems: AdminMockTest[], storedItems: Admi
     const apiItem = merged[existingIndex];
     merged[existingIndex] = {
       ...apiItem,
-      featured: Boolean(apiItem.featured || stored.featured),
+      featured: apiItem.fireLevel != null ? apiItem.featured : Boolean(apiItem.featured || stored.featured),
       updatedAt: stored.updatedAt > apiItem.updatedAt ? stored.updatedAt : apiItem.updatedAt
     };
   });
@@ -286,7 +290,7 @@ function toApiMockTest(form: MockForm) {
     questionData: form.questionData.trim(),
     minutes: form.minutes.trim(),
     status: form.status,
-    featured: Boolean(form.featured)
+    featured: Boolean(form.featured), fireLevel: fireLevel(form)
   };
 }
 
@@ -301,7 +305,7 @@ function toApiMockTestFromItem(item: AdminMockTest, changes: Partial<Pick<AdminM
     questionData: item.questionData ?? '',
     minutes: item.minutes,
     status: changes.status ?? item.status,
-    featured: Boolean(nextFeatured)
+    featured: Boolean(nextFeatured), fireLevel: fireLevel(item)
   };
 }
 
@@ -528,7 +532,7 @@ export function AdminMockTests() {
       questionData: item.questionData ?? '',
       minutes: item.minutes,
       status: item.status,
-      featured: Boolean(item.featured)
+      featured: Boolean(item.featured), fireLevel: fireLevel(item)
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -624,16 +628,14 @@ export function AdminMockTests() {
     }
   }
 
-  async function toggleFeatured(item: AdminMockTest) {
-    const localPayload: AdminMockTest = { ...item, featured: !item.featured, updatedAt: today() };
+  async function toggleFeatured(item: AdminMockTest, level: number) {
     try {
-      const saved = await saveExistingOrCreateMockTest(item, { featured: !item.featured });
-      const payload = { ...fromApiMockTest(saved), featured: Boolean(saved.featured ?? !item.featured) };
-      persist(items.map((current) => current.id === item.id ? payload : current));
-      toast.success(payload.featured ? 'Đã đánh dấu đề quan trọng' : 'Đã bỏ đánh dấu quan trọng');
+      const saved = await saveExistingOrCreateMockTest({ ...item, fireLevel: level }, { featured: level > 0 });
+      persist(items.map(current => current.id === item.id ? fromApiMockTest(saved) : current));
+      if (form.id === item.id) setForm(current => ({ ...current, featured: level > 0, fireLevel: level }));
+      toast.success('Đã cập nhật mức quan trọng');
     } catch {
-      persist(items.map((current) => current.id === item.id ? localPayload : current));
-      toast.success(localPayload.featured ? 'Đã đánh dấu đề quan trọng' : 'Đã bỏ đánh dấu quan trọng');
+      toast.error('Không lưu được mức quan trọng');
     }
   }
 
@@ -783,15 +785,7 @@ export function AdminMockTests() {
               <input className="input" value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} placeholder="VD: Speaking Practice Test 2" />
             </label>
 
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">
-              <input
-                type="checkbox"
-                checked={Boolean(form.featured)}
-                onChange={(event) => setForm((current) => ({ ...current, featured: event.target.checked }))}
-              />
-              <Star size={18} className={form.featured ? 'fill-amber-400 text-amber-500' : 'text-amber-500'} />
-              Đề quan trọng
-            </label>
+            <FireSelect value={fireLevel(form)} onChange={level => setForm(current => ({ ...current, fireLevel: level, featured: level > 0 }))} />
 
             <label className="space-y-2">
               <span className="text-sm font-bold text-slate-700">Mô tả</span>
@@ -948,7 +942,7 @@ export function AdminMockTests() {
                             </button>
                             {item.featured && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-700">
-                                <Star size={13} className="fill-amber-400" /> Quan trọng
+                                <Flames level={fireLevel(item)} /> Quan trọng
                               </span>
                             )}
                             <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-slate-600">Cập nhật {item.updatedAt}</span>
@@ -968,9 +962,7 @@ export function AdminMockTests() {
                           </div>
                         </div>
                         <div className="flex shrink-0 gap-2">
-                          <button type="button" className={`rounded-xl border p-3 ${item.featured ? 'border-amber-200 text-amber-600' : 'border-brand-100 text-slate-700'} hover:border-amber-200 hover:text-amber-600`} onClick={() => toggleFeatured(item)} title={item.featured ? 'Bỏ đánh dấu quan trọng' : 'Đánh dấu quan trọng'}>
-                            <Star size={18} className={item.featured ? 'fill-amber-400' : ''} />
-                          </button>
+                          <FireSelect label="Mức" value={fireLevel(item)} onChange={level => toggleFeatured(item, level)} />
                           <button type="button" className="rounded-xl border border-brand-100 p-3 text-slate-700 hover:border-brand-200 hover:text-brand-700" onClick={() => editMockTest(item)} title="Sửa">
                             <Pencil size={18} />
                           </button>

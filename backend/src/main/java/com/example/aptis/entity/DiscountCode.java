@@ -11,4 +11,11 @@ public class DiscountCode extends BaseEntity {
  @Column(nullable=false) private Instant startsAt;
  @Column(nullable=false) private Instant endsAt;
  @Column(nullable=false) private boolean active;
+ private Integer usageLimit;
+ @Column(nullable=false,columnDefinition="bigint default 0") private long usedCount;
+ public boolean isExhausted(){return usageLimit!=null && usedCount>=usageLimit;}
+ public void requireAvailable(){
+  if(isExhausted()) throw new IllegalArgumentException("Mã đã hết lượt sử dụng.");
+ }
+ public void consume(){ requireAvailable(); usedCount++; }
 }

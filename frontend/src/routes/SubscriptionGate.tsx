@@ -1,5 +1,6 @@
 ﻿import { Crown } from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
+import { isAxiosError } from 'axios';
 import toast from 'react-hot-toast';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { api, unwrap } from '../api/client';
@@ -29,15 +30,25 @@ export function SubscriptionGate({
   const [allowed, setAllowed] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [sessionRequired, setSessionRequired] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let mounted = true;
 
-    Promise.all([
-      unwrap<SubscriptionResponse>(api.get('/payments/subscription/me')),
-      Promise.resolve([])
-    ])
-      .then(([subscription]) => {
+    setLoading(true);
+    setExpired(false);
+    setCheckFailed(false);
+    setSessionRequired(false);
+    const loadSubscription = () => unwrap<SubscriptionResponse>(api.get('/payments/subscription/me'));
+    loadSubscription()
+      .catch(error => {
+        if (mounted && isAxiosError(error) && (!error.response || error.response.status >= 500)) {
+          return loadSubscription();
+        }
+        throw error;
+      })
+      .then(subscription => {
         if (!mounted) return;
         setCheckFailed(false);
         const accessAllowed = resolveAccess(subscription, requirePro, testAccess);
@@ -45,8 +56,13 @@ export function SubscriptionGate({
         setExpired(!accessAllowed && !subscription.active);
         if (subscription.active) saveSubscriptionUntil(subscription.expiresAt);
       })
-      .catch(() => {
+      .catch(error => {
         if (!mounted) return;
+        if (isAxiosError(error) && error.response?.status === 401 && (requirePro || testAccess)) {
+          setSessionRequired(true);
+          setAllowed(false);
+          return;
+        }
         setCheckFailed(true);
         setAllowed(!requirePro && !testAccess);
         setExpired(false);
@@ -58,7 +74,20 @@ export function SubscriptionGate({
     return () => {
       mounted = false;
     };
-  }, [requirePro, testAccess]);
+  }, [requirePro, testAccess, attempt]);
+
+  useEffect(() => {
+    if (!checkFailed && !sessionRequired) return;
+    const retryWhenVisible = () => {
+      if (document.visibilityState === 'visible') setAttempt(value => value + 1);
+    };
+    document.addEventListener('visibilitychange', retryWhenVisible);
+    window.addEventListener('online', retryWhenVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', retryWhenVisible);
+      window.removeEventListener('online', retryWhenVisible);
+    };
+  }, [checkFailed, sessionRequired]);
 
   useEffect(() => {
     if (!expired || checkFailed) return;
@@ -83,26 +112,28 @@ export function SubscriptionGate({
     return <>{children}</>;
   }
 
-  if (checkFailed) {
+  if (checkFailed || sessionRequired) {
     return (
       <section className="mx-auto max-w-2xl rounded-[18px] border border-amber-200 bg-white p-6 text-left shadow-soft">
-        <p className="text-base font-extrabold text-slate-900">Không kiểm tra được quyền truy cập</p>
+        <p className="text-base font-extrabold text-slate-900">{sessionRequired
+          ? 'Cần đăng nhập để tiếp tục' : 'Không kiểm tra được quyền truy cập'}</p>
         <p className="mt-2 text-sm font-semibold leading-6 text-slate-600">
-          Kết nối kiểm tra gói học đang lỗi tạm thời. Vui lòng tải lại trang hoặc thử lại sau.
+          {sessionRequired ? 'Phiên đăng nhập không còn hợp lệ. Hãy đăng nhập lại để kiểm tra gói học.'
+            : 'Kết nối kiểm tra gói học đang lỗi tạm thời. Bạn có thể thử lại ngay tại đây.'}
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => setAttempt(value => value + 1)}
             className="inline-flex h-11 items-center justify-center rounded-xl bg-red-600 px-5 text-sm font-extrabold text-white transition hover:bg-red-700"
           >
-            Tải lại trang
+            Thử lại
           </button>
           <Link
-            to="/app/renewal"
+            to={sessionRequired ? '/login' : '/app/renewal'}
             className="inline-flex h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 text-sm font-extrabold text-slate-700 transition hover:bg-slate-50"
           >
-            Xem gói học
+            {sessionRequired ? 'Đăng nhập lại' : 'Xem gói học'}
           </Link>
         </div>
       </section>

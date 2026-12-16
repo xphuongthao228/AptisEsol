@@ -8,26 +8,30 @@ export default {
       },
       colors: {
         brand: {
-          50: '#fff7db',
-          100: '#ffef99',
-          200: '#ffe066',
-          300: '#ffd43b',
-          500: '#ffde00',
-          600: '#d71920',
-          700: '#a50f15'
+          50: '#F0F6FC',
+          100: '#D6E5EE',
+          200: '#AAD0F1',
+          300: '#8ABCE8',
+          500: '#66A3DF',
+          600: '#236AAD',
+          700: '#1B568E'
         },
         sky: {
-          50: '#fff8f2',
-          100: '#ffe9d6',
-          200: '#ffd4b3',
-          300: '#ffb875'
+          50: '#F0F6FC',
+          100: '#E3F0FA',
+          200: '#AAD0F1',
+          300: '#66A3DF'
         },
-        navy: '#3b0a0a',
-        slatePanel: '#2a1010'
+        navy: '#0D2A4B',
+        slatePanel: '#5F728B',
+        accent: {
+          blue: '#66A3DF',
+          orange: '#F89115'
+        }
       },
       boxShadow: {
-        soft: '0 8px 24px rgba(165, 15, 21, 0.09)',
-        lift: '0 18px 45px rgba(165, 15, 21, 0.16)'
+        soft: '0 8px 24px rgba(13, 42, 75, 0.08)',
+        lift: '0 18px 45px rgba(13, 42, 75, 0.14)'
       }
     }
   },

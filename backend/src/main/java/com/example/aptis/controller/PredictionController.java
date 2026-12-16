@@ -29,7 +29,7 @@ public class PredictionController {
     public ApiResponse<List<CoreDtos.PredictionResponse>> all(
             @RequestParam(required = false) SkillType skill,
             @RequestParam(defaultValue = "false") boolean publishedOnly) {
-        return ApiResponse.ok(service.predictions(skill, publishedOnly));
+        return ApiResponse.ok(service.predictions(skill, publishedOnly, false));
     }
 
     @GetMapping("/{id}")
@@ -40,19 +40,19 @@ public class PredictionController {
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<CoreDtos.PredictionResponse> create(@Valid @RequestBody CoreDtos.PredictionRequest request) {
-        return ApiResponse.ok(service.savePrediction(request));
+        return ApiResponse.ok(service.savePrediction(request, false));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<CoreDtos.PredictionResponse> update(@PathVariable Long id, @Valid @RequestBody CoreDtos.PredictionRequest request) {
-        return ApiResponse.ok(service.updatePrediction(id, request));
+        return ApiResponse.ok(service.updatePrediction(id, request, false));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ApiResponse<Void> delete(@PathVariable Long id) {
-        service.deletePrediction(id);
+        service.deletePrediction(id, false);
         return ApiResponse.message("Deleted", null);
     }
 }

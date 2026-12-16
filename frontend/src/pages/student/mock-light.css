@@ -5,21 +5,22 @@
   color: var(--mock-navy);
   position: relative;
   isolation: isolate;
-  background: radial-gradient(ellipse at 0% 45%, #ffe4cb80, transparent 55%), radial-gradient(ellipse at 100% 100%, #ffe4cc90, transparent 50%), #fff5f0;
-  padding: 20px 16px 48px;
+  background: transparent;
+  padding-bottom: 48px;
+}
+.student-shell.student-light .mock-tests-select { background: transparent; }
+.student-shell > main > .student-page-content:has(.mock-tests-select .mock-selection-hero) {
+  max-width: none;
+  padding-inline: 0;
+  padding-top: 0;
+  container-type: inline-size;
+}
+.student-shell .mock-tests-select .mock-tests-page:has(.mock-selection-hero) {
+  padding-inline: clamp(16px, 3vw, 40px);
+  padding-top: 0;
 }
 .student-light .mock-tests-page::before,
-.student-light .mock-tests-page::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  pointer-events: none;
-  width: 480px;
-  height: 220px;
-  border-radius: 50%;
-}
-.student-light .mock-tests-page::before { background: #ffdf8d55; left: -290px; bottom: 20px; transform: rotate(24deg); }
-.student-light .mock-tests-page::after { background: #ffdfbd80; right: -280px; bottom: -120px; transform: rotate(-25deg); }
+.student-light .mock-tests-page::after { display: none; }
 .student-light .mock-tests-page .mock-halloween-scene { display: none; }
 .student-light .mock-tests-page .mock-selection-hero {
   background: linear-gradient(115deg, #fff 5%, #fbfbfd 55%, #f3f4fa);
@@ -83,6 +84,13 @@
 }
 /* Exam selection reference: warm surfaces, navy controls and compact cards. */
 .student-light .mock-tests-page .mock-selection-hero { background: linear-gradient(115deg, #ffffffed, #fffafbed 55%, #fff9f6dd); padding: 28px 36px; box-shadow: 0 10px 26px #b78d7710; }
+.student-shell .mock-tests-select .mock-tests-page .mock-selection-hero {
+  margin-inline: calc(50% - 50cqw);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: clamp(16px, 5vw, 120px);
+}
 .student-light .mock-tests-page .mock-selection-summary { width: 258px; border-radius: 18px; padding: 14px 20px; }
 .student-light .mock-tests-page .mock-selection-card > button,
 .student-light .mock-tests-page .mock-skill-tabs button[aria-pressed='true'] { background: linear-gradient(180deg, #244b89, #142b55); }

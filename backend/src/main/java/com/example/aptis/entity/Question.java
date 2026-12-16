@@ -22,10 +22,13 @@ import java.util.List;
 @Setter
 @Entity
 @Table(name = "questions", indexes = @jakarta.persistence.Index(name = "idx_questions_test_id", columnList = "test_id"))
-public class Question extends BaseEntity {
+public class Question extends FeaturedEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "test_id", nullable = false)
     private Test test;
+
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean draft;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)
@@ -52,8 +55,6 @@ public class Question extends BaseEntity {
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder = 1;
 
-    @Column(nullable = false)
-    private boolean featured = false;
 
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("sortOrder ASC")

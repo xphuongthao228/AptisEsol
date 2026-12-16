@@ -17,7 +17,7 @@ import lombok.Setter;
         @jakarta.persistence.Index(name = "idx_mock_tests_skill", columnList = "skill"),
         @jakarta.persistence.Index(name = "idx_mock_tests_status", columnList = "status")
 })
-public class MockTest extends BaseEntity {
+public class MockTest extends FeaturedEntity {
     @Column(name = "external_id", length = 120)
     private String externalId;
 
@@ -44,6 +44,4 @@ public class MockTest extends BaseEntity {
     @Column(nullable = false, length = 40)
     private TestStatus status = TestStatus.PUBLISHED;
 
-    @Column(nullable = false)
-    private boolean featured = false;
 }

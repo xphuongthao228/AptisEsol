@@ -1,7 +1,8 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { Flames, FireSelect, fireLevel } from '../../components/FireLevel';
+import { FormEvent, useMemo, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import toast from 'react-hot-toast';
-import { BookOpen, Download, Layers, ListChecks, MessageCircle, Mic, Pencil, Play, Plus, Star, Trash2, UploadCloud, Volume2, Wand2 } from 'lucide-react';
+import { BookOpen, Download, Layers, ListChecks, MessageCircle, Mic, Pencil, Play, Plus, Trash2, UploadCloud, Volume2, Wand2 } from 'lucide-react';
 import { api, unwrap } from '../../api/client';
 import { useApi } from '../../hooks/useApi';
 import type { Question, QuestionType, Skill, SkillType, Test, TestMode } from '../../types';
@@ -179,7 +180,7 @@ function TestsPanel({ skills, tests, setTests }: { skills: Skill[]; tests: Test[
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [status, setStatus] = useState<TestStatus>('PUBLISHED');
   const [mode, setMode] = useState<TestMode>('PRACTICE');
-  const [featured, setFeatured] = useState(false);
+  const [level, setLevel] = useState(0);
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [selectedTestIds, setSelectedTestIds] = useState<number[]>([]);
@@ -193,7 +194,7 @@ function TestsPanel({ skills, tests, setTests }: { skills: Skill[]; tests: Test[
     setDurationMinutes(test.durationMinutes);
     setStatus(test.status as TestStatus);
     setMode(test.mode ?? 'PRACTICE');
-    setFeatured(Boolean(test.featured));
+    setLevel(fireLevel(test));
   }
 
   function reset() {
@@ -204,7 +205,7 @@ function TestsPanel({ skills, tests, setTests }: { skills: Skill[]; tests: Test[
     setDurationMinutes(30);
     setStatus('PUBLISHED');
     setMode('PRACTICE');
-    setFeatured(false);
+    setLevel(0);
     setErrorMessage('');
   }
 
@@ -235,7 +236,7 @@ function TestsPanel({ skills, tests, setTests }: { skills: Skill[]; tests: Test[
         durationMinutes,
         status,
         mode: 'PRACTICE' as TestMode,
-        featured
+        featured: level > 0, fireLevel: level
       };
       const saved = editing
         ? await unwrap<Test>(api.put(`/tests/${editing.id}`, payload))
@@ -290,7 +291,7 @@ function TestsPanel({ skills, tests, setTests }: { skills: Skill[]; tests: Test[
     }
   }
 
-  async function toggleFeatured(test: Test) {
+  async function toggleFeatured(test: Test, nextLevel: number) {
     const payload = {
       skillId: test.skillId,
       title: test.title,
@@ -298,11 +299,12 @@ function TestsPanel({ skills, tests, setTests }: { skills: Skill[]; tests: Test[
       durationMinutes: test.durationMinutes,
       status: test.status as TestStatus,
       mode: 'PRACTICE' as TestMode,
-      featured: !test.featured
+      featured: nextLevel > 0, fireLevel: nextLevel
     };
     try {
       const saved = await unwrap<Test>(api.put(`/tests/${test.id}`, payload));
       setTests(tests.map((item) => item.id === saved.id ? saved : item));
+      if (editing?.id === saved.id) setLevel(fireLevel(saved));
       toast.success(saved.featured ? 'Đã đánh dấu đề quan trọng' : 'Đã bỏ đánh dấu quan trọng');
     } catch (error: any) {
       toast.error(apiErrorMessage(error, 'Không cập nhật trạng thái quan trọng'));
@@ -347,11 +349,7 @@ function TestsPanel({ skills, tests, setTests }: { skills: Skill[]; tests: Test[
           <select className="input" value={status} onChange={(e) => setStatus(e.target.value as TestStatus)}>
             {statuses.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">
-            <input type="checkbox" checked={featured} onChange={(event) => setFeatured(event.target.checked)} />
-            <Star size={18} className={featured ? 'fill-amber-400 text-amber-500' : 'text-amber-500'} />
-            Đề quan trọng
-          </label>
+          <FireSelect value={level} onChange={setLevel} />
           {errorMessage && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{errorMessage}</div>}
           <div className="flex gap-2">
             <button className="btn-primary flex-1" disabled={saving}><Plus size={18} />{saving ? 'Đang lưu...' : 'Lưu'}</button>
@@ -413,7 +411,7 @@ function TestsPanel({ skills, tests, setTests }: { skills: Skill[]; tests: Test[
                 <div>
                 <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase text-brand-600">
                   <span>{test.skillName} | {test.status} | LUYỆN THEO PART</span>
-                  {test.featured && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-amber-700"><Star size={13} className="fill-amber-400" /> Quan trảng</span>}
+                  {test.featured && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-amber-700"><Flames level={fireLevel(test)} /> Quan trọng</span>}
                 </p>
                 <h3 className="mt-1 font-semibold">{test.title}</h3>
                 <p className="mt-1 text-sm text-slate-600">{test.description}</p>
@@ -421,9 +419,7 @@ function TestsPanel({ skills, tests, setTests }: { skills: Skill[]; tests: Test[
                 </div>
               </div>
               <div className="flex gap-2">
-                <button className={`btn-secondary h-9 px-3 ${test.featured ? 'text-amber-600' : 'text-slate-600'}`} onClick={() => toggleFeatured(test)} title={test.featured ? 'Bỏ đánh dấu quan trọng' : 'Đánh dấu quan trọng'}>
-                  <Star size={16} className={test.featured ? 'fill-amber-400' : ''} />
-                </button>
+                <FireSelect label="Mức" value={fireLevel(test)} onChange={value => toggleFeatured(test, value)} />
                 <button className="btn-secondary h-9 px-3" onClick={() => fill(test)}><Pencil size={16} /></button>
                 <button className="btn-secondary h-9 px-3 text-red-600" onClick={() => remove(test)}><Trash2 size={16} /></button>
               </div>
@@ -446,6 +442,8 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
 }) {
   const selectedTest = useMemo(() => tests.find((test) => String(test.id) === selectedTestId), [tests, selectedTestId]);
   const [editing, setEditing] = useState<Question | null>(null);
+  const [draft, setDraft] = useState(false);
+  const [changingStatus, setChangingStatus] = useState<number | null>(null);
   const [type, setType] = useState<QuestionType>('SINGLE_CHOICE');
   const [content, setContent] = useState('');
   const [topic, setTopic] = useState('');
@@ -454,7 +452,7 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
   const [explanation, setExplanation] = useState('');
   const [points, setPoints] = useState(5);
   const [sortOrder, setSortOrder] = useState(1);
-  const [featured, setFeatured] = useState(false);
+  const [level, setLevel] = useState(0);
   const [answer1, setAnswer1] = useState('');
   const [answer2, setAnswer2] = useState('');
   const [answer3, setAnswer3] = useState('');
@@ -462,6 +460,8 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
   const [correctIndexes, setCorrectIndexes] = useState<number[]>([1]);
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<number[]>([]);
   const selectedTemplate = parseTemplateContent(content);
+  const editingReading = editing && ['READING_GAP_FILL', 'READING_SENTENCE_ORDER'].includes(selectedTemplate?.template ?? '');
+  const editorRef = useRef<HTMLElement>(null);
   const selectedTemplateName = selectedTemplate ? getTemplateName(content) : '';
   const answerValues = [answer1, answer2, answer3, answer4];
   const answerSetters = [setAnswer1, setAnswer2, setAnswer3, setAnswer4];
@@ -469,12 +469,14 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
   const multipleCorrect = type === 'MULTIPLE_CHOICE';
   const allSelected = questions.length > 0 && selectedQuestionIds.length === questions.length;
   const displayedQuestions = useMemo(
-    () => [...questions].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || a.sortOrder - b.sortOrder),
+    () => [...questions].sort((a, b) => fireLevel(b) - fireLevel(a) || a.sortOrder - b.sortOrder),
     [questions]
   );
 
   function fill(question: Question) {
+    requestAnimationFrame(() => editorRef.current?.scrollIntoView({ block: 'start' }));
     setEditing(question);
+    setDraft(Boolean(question.draft));
     setType(question.type);
     setContent(question.content);
     setTopic(question.topic ?? '');
@@ -483,7 +485,7 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
     setExplanation(question.explanation ?? '');
     setPoints(question.points);
     setSortOrder(question.sortOrder);
-    setFeatured(Boolean(question.featured));
+    setLevel(fireLevel(question));
     setAnswer1(question.answers[0]?.content ?? '');
     setAnswer2(question.answers[1]?.content ?? '');
     setAnswer3(question.answers[2]?.content ?? '');
@@ -497,6 +499,7 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
   function reset() {
     setEditing(null);
     setType('SINGLE_CHOICE');
+    setDraft(false);
     setContent('');
     setTopic('');
     setAudioUrl('');
@@ -504,7 +507,7 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
     setExplanation('');
     setPoints(5);
     setSortOrder(1);
-    setFeatured(false);
+    setLevel(0);
     setAnswer1('');
     setAnswer2('');
     setAnswer3('');
@@ -626,8 +629,8 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
   }
   function downloadCsvTemplate() {
     const csv = [
-      'type,topic,audio_url,script_text,content,explanation,points,sort_order,featured,answer1,answer2,answer3,answer4,answer5,answer6,correct_index_person1,correct_index_person2,correct_index_person3,correct_index_person4',
-      '"MATCHING_4_PEOPLE","Protect the environment","https://example.com/audio/listening-part2.mp3","Person A transcript...\n\nPerson B transcript...\n\nPerson C transcript...\n\nPerson D transcript...","Four people are discussing their views on Protect the environment. Complete the sentences. Use each answer only once. You will not need two of the answers.","Person 1: Does not use commercial cleaning products | Person 2: Give away used items | Person 3: Buy environmentally friendly products | Person 4: Reuse containers for storing food",5,1,true,"Does not use commercial cleaning products","Give away used items","Buy environmentally friendly products","Reuse containers for storing food","Plant trees in the backyard","Use solar panels for electricity",1,2,3,4'
+      'type,topic,audio_url,script_text,content,explanation,points,sort_order,featured,fire_level,answer1,answer2,answer3,answer4,answer5,answer6,correct_index_person1,correct_index_person2,correct_index_person3,correct_index_person4',
+      '"MATCHING_4_PEOPLE","Protect the environment","https://example.com/audio/listening-part2.mp3","Person A transcript...\n\nPerson B transcript...\n\nPerson C transcript...\n\nPerson D transcript...","Four people are discussing their views on Protect the environment. Complete the sentences. Use each answer only once. You will not need two of the answers.","Person 1: Does not use commercial cleaning products | Person 2: Give away used items | Person 3: Buy environmentally friendly products | Person 4: Reuse containers for storing food",5,1,true,1,"Does not use commercial cleaning products","Give away used items","Buy environmentally friendly products","Reuse containers for storing food","Plant trees in the backyard","Use solar panels for electricity",1,2,3,4'
     ].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -650,7 +653,7 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
       const answerCount = Math.max(4, ...items.map((question) => question.answers.length));
       const headers = [
         'type', 'topic', 'audio_url', 'script_text', 'content', 'explanation',
-        'points', 'sort_order', 'featured',
+        'points', 'sort_order', 'featured', 'fire_level',
         ...Array.from({ length: answerCount }, (_, index) => `answer${index + 1}`),
         'correct_index', 'correct_indices', 'answers_json'
       ];
@@ -659,7 +662,7 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
         const correctIndices = answers.flatMap((answer, index) => answer.correct ? [index + 1] : []);
         return [
           question.type, question.topic, question.audioUrl, question.scriptText, question.content,
-          question.explanation, question.points, question.sortOrder, question.featured,
+          question.explanation, question.points, question.sortOrder, question.featured, fireLevel(question),
           ...Array.from({ length: answerCount }, (_, index) => answers[index]?.content ?? ''),
           correctIndices[0] ?? '', correctIndices.join('|'), JSON.stringify(answers)
         ];
@@ -733,6 +736,25 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
       toast.error('Hãy chọn bài luyện trước');
       return;
     }
+    if (selectedTemplate?.template === 'READING_GAP_FILL') {
+      const rows = selectedTemplate.rows ?? [];
+      if (!rows.length) return toast.error('Hãy thêm ít nhất một chỗ trống.');
+      for (const [i, row] of rows.entries()) {
+        const options = getReadingGapOptions(selectedTemplate, row);
+        if (options.length < 2 || options.some(option => !option.trim()) ||
+            !options.includes(gapAnswer(selectedTemplate, i))) {
+          toast.error(`Chỗ trống ${i + 1} cần ít nhất hai lựa chọn có nội dung và một đáp án đúng.`);
+          return;
+        }
+      }
+    }
+    if (selectedTemplate?.template === 'READING_SENTENCE_ORDER') {
+      const { display, order, valid } = readingOrder(selectedTemplate);
+      if (!valid || order.length < 2 || display.some(s => !s.trim()) || new Set(display.map(s => s.trim())).size !== display.length) {
+        toast.error('Cần ít nhất hai câu khác nhau, không để trống và mỗi câu phải có trong đáp án.');
+        return;
+      }
+    }
     const rawAnswers = answerValues
       .map((answer, index) => ({ content: answer.trim(), originalIndex: index + 1 }))
       .filter((answer) => answer.content);
@@ -765,7 +787,8 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
       explanation,
       points,
       sortOrder,
-      featured,
+      featured: level > 0, fireLevel: level,
+      draft,
       answers: payloadAnswers
     };
     try {
@@ -780,54 +803,46 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
     }
   }
 
-  function questionUpdatePayload(question: Question, changes: Partial<Pick<Question, 'featured'>>) {
-    return {
-      testId: question.testId,
-      type: question.type,
-      content: question.content,
-      topic: question.topic,
-      audioUrl: question.audioUrl,
-      scriptText: question.scriptText,
-      explanation: question.explanation,
-      points: question.points,
-      sortOrder: question.sortOrder,
-      featured: changes.featured ?? question.featured,
-      answers: question.answers.map((answer) => ({
-        content: answer.content,
-        correct: answer.correct,
-        sortOrder: answer.sortOrder
-      }))
-    };
+  async function changeVisibility(question: Question, nextDraft: boolean) {
+    setChangingStatus(question.id);
+    try {
+      const saved = await unwrap<Question>(api.put('/questions/' + question.id + '/draft', null, { params: { draft: nextDraft } }));
+      setQuestions(current => current?.map(item => item.id === saved.id ? saved : item) ?? null);
+      if (editing?.id === saved.id) setDraft(Boolean(saved.draft));
+      toast.success(saved.draft ? 'Đã ẩn câu hỏi khỏi bài luyện' : 'Đã hiển thị câu hỏi cho học viên');
+    } catch (error: any) {
+      toast.error(apiErrorMessage(error, 'Không đổi được trạng thái câu hỏi'));
+    } finally {
+      setChangingStatus(null);
+    }
   }
 
-  async function updateSelectedQuestionsFeatured(nextFeatured: boolean) {
-    if (!selectedQuestionIds.length) {
-      toast.error('Hãy chọn câu hỏi cần đánh dấu');
-      return;
-    }
-
-    const selectedSet = new Set(selectedQuestionIds);
-    const selectedQuestions = questions.filter((question) => selectedSet.has(question.id));
+  async function updateQuestionLevels(level: number, ids = selectedQuestionIds) {
+    const selectedQuestions = questions.filter(question => ids.includes(question.id));
+    if (!selectedQuestions.length) return;
+    setChangingStatus(selectedQuestions[0].id);
     const results = await Promise.allSettled(
-      selectedQuestions.map((question) =>
-        unwrap<Question>(api.put(`/questions/${question.id}`, questionUpdatePayload(question, { featured: nextFeatured })))
+      selectedQuestions.map(question =>
+        unwrap<Question>(api.put('/questions/' + question.id + '/fire-level', null, { params: { level } }))
       )
     );
+    setChangingStatus(null);
     const updatedQuestions = results
       .filter((result): result is PromiseFulfilledResult<Question> => result.status === 'fulfilled')
       .map((result) => result.value);
 
     if (updatedQuestions.length) {
       const updatedById = new Map(updatedQuestions.map((question) => [question.id, question]));
-      setQuestions(questions.map((question) => updatedById.get(question.id) ?? question));
+      if (editing && updatedById.has(editing.id)) setLevel(fireLevel(updatedById.get(editing.id)!));
+      setQuestions(current => current?.map(question => updatedById.get(question.id) ?? question) ?? null);
     }
 
     if (updatedQuestions.length === selectedQuestions.length) {
-      toast.success(nextFeatured ? `Đã đánh dấu ${updatedQuestions.length} câu hỏi` : `Đã bỏ đánh dấu ${updatedQuestions.length} câu hỏi`);
+      toast.success(level ? `Đã đánh dấu ${updatedQuestions.length} câu hỏi` : `Đã bỏ đánh dấu ${updatedQuestions.length} câu hỏi`);
     } else if (updatedQuestions.length > 0) {
       toast.error(`Đã cập nhật ${updatedQuestions.length}/${selectedQuestions.length} câu hỏi`);
     } else {
-      toast.error(nextFeatured ? 'Không đánh dấu được câu hỏi' : 'Không bỏ đánh dấu được câu hỏi');
+      toast.error(level ? 'Không đánh dấu được câu hỏi' : 'Không bỏ đánh dấu được câu hỏi');
     }
   }
 
@@ -881,13 +896,21 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
 
   return (
     <div className="grid gap-5 xl:grid-cols-[640px_1fr]">
-      <section className="card p-5">
+      <section ref={editorRef} className="card scroll-mt-24 p-5">
         <h2 className="text-xl font-semibold">{editing ? 'Sửa câu hỏi' : 'Tạo câu hỏi'}</h2>
         <div className="mt-5 space-y-4">
           <select className="input" value={selectedTestId} onChange={(e) => { setSelectedTestId(e.target.value); setSelectedQuestionIds([]); reset(); }} required>
             <option value="">Chọn bài luyện</option>
             {tests.map((test) => <option key={test.id} value={test.id}>{test.title}</option>)}
           </select>
+          <label className="block space-y-2">
+            <span className="text-sm font-bold text-slate-700">Trạng thái câu hỏi</span>
+            <select className="input" value={draft ? 'draft' : 'visible'} onChange={event => setDraft(event.target.value === 'draft')}>
+              <option value="visible">Hiển thị cho học viên</option>
+              <option value="draft">Bản nháp – chỉ quản trị viên xem được</option>
+            </select>
+          </label>
+          {!editingReading && <>
           <div className="grid gap-3 md:grid-cols-2">
             <label className="space-y-2">
               <span className="text-sm font-bold text-slate-700">Loại câu hỏi</span>
@@ -931,12 +954,18 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
             </div>
             <p className="mt-2 text-xs text-slate-600">Listening Part 2 theo template dùng type MATCHING_4_PEOPLE, answer1-6 và correct_index_person1-4. Nếu bài đã có câu hỏi, upload sẽ hỏi xóa câu cũ trước khi import.</p>
           </div>
+          </>}
           <form onSubmit={save} className="space-y-4">
+            <FireSelect value={level} onChange={setLevel} />
             <div className="grid gap-3 md:grid-cols-2">
               <input className="input" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Topic / Chủ đề" />
-              <input className="input" value={audioUrl} onChange={(e) => setAudioUrl(e.target.value)} placeholder="Link audio nghe" />
+              {!editingReading && <input className="input" value={audioUrl} onChange={(e) => setAudioUrl(e.target.value)} placeholder="Link audio nghe" />}
             </div>
-            <textarea className="input min-h-24 py-3" value={scriptText} onChange={(e) => setScriptText(e.target.value)} placeholder="Script nghe / transcript audio" />
+            {!editingReading && <textarea className="input min-h-24 py-3" value={scriptText} onChange={(e) => setScriptText(e.target.value)} placeholder="Script nghe / transcript audio" />}
+            {editingReading && <div className="flex gap-2">
+              <button className="btn-primary" type="submit">Lưu câu hỏi #{editing.sortOrder}</button>
+              <button className="btn-secondary" type="button" onClick={reset}>Hủy</button>
+            </div>}
             {selectedTemplate ? (
               <div className="space-y-4">
                 <div className="rounded-xl border border-brand-100 bg-blue-50 p-3">
@@ -944,7 +973,8 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
                   <p className="mt-1 text-xs text-slate-600">Nhập các mục bên dưới, xem trước câu hỏi, rồi bấm Lưu câu hỏi.</p>
                 </div>
                 <TemplateEditor data={selectedTemplate} onChange={(next) => setContent(JSON.stringify(next, null, 2))} />
-                <TemplatePreview data={selectedTemplate} />
+                {selectedTemplate.template === 'READING_GAP_FILL' && editing ? <details><summary className="cursor-pointer font-bold">Xem trước câu hỏi</summary>
+                  <TemplatePreview data={selectedTemplate} /></details> : <TemplatePreview data={selectedTemplate} />}
                 <input type="hidden" value={content} required />
               </div>
             ) : (
@@ -961,16 +991,6 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
                 <input className="input" type="number" min={1} value={sortOrder} onChange={(e) => setSortOrder(Number(e.target.value))} placeholder="VD: 1" />
               </label>
             </div>
-            <label className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm font-bold transition ${featured ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-brand-100 bg-white text-slate-700 hover:border-amber-200'}`}>
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-amber-400"
-                checked={featured}
-                onChange={(event) => setFeatured(event.target.checked)}
-              />
-              <Star size={18} className={featured ? 'fill-amber-400 text-amber-500' : 'text-slate-500'} />
-              Đánh dấu câu hỏi nổi bật
-            </label>
             {hasAnswerChoices && (
               <div className="space-y-3 rounded-xl border border-brand-100 bg-sky-50 p-4">
                 <div className="flex items-center justify-between gap-3">
@@ -1024,12 +1044,9 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
               <button type="button" className="btn-secondary h-9 px-3 text-xs" onClick={toggleAllQuestions} disabled={!questions.length}>
                 {allSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
               </button>
-              <button type="button" className="btn-secondary h-9 px-3 text-xs" onClick={() => updateSelectedQuestionsFeatured(true)} disabled={!selectedQuestionIds.length}>
-                <Star size={15} />Đánh dấu ({selectedQuestionIds.length})
-              </button>
-              <button type="button" className="btn-secondary h-9 px-3 text-xs" onClick={() => updateSelectedQuestionsFeatured(false)} disabled={!selectedQuestionIds.length}>
-                <Star size={15} />Bỏ đánh dấu
-              </button>
+              {[1, 2, 3, 0].map(value => <button key={value} type="button" className="btn-secondary h-9 px-3 text-xs disabled:opacity-50" onClick={() => updateQuestionLevels(value)} disabled={changingStatus !== null || !selectedQuestionIds.length}>
+                {value ? <Flames level={value} /> : "Bỏ đánh dấu"} ({selectedQuestionIds.length})
+              </button>)}
               <button type="button" className="btn-secondary h-9 px-3 text-xs text-red-600 disabled:opacity-50" onClick={removeSelectedQuestions} disabled={!selectedQuestionIds.length}>
                 <Trash2 size={15} />Xóa đã chọn ({selectedQuestionIds.length})
               </button>
@@ -1056,11 +1073,28 @@ function QuestionsPanel({ tests, setTests, selectedTestId, setSelectedTestId, qu
                     <p className="text-xs font-semibold text-brand-600">
                       #{question.sortOrder} | {questionTitle} | {question.points} điểm
                     </p>
-                    {question.featured && (
-                      <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-800">
-                        <Star size={14} className="fill-amber-400 text-amber-500" /> Nổi bật
-                      </span>
-                    )}
+                    <select
+                      aria-label={'Trạng thái câu hỏi ' + questionTitle}
+                      disabled={changingStatus !== null}
+                      value={question.draft ? 'draft' : 'visible'}
+                      onChange={event => changeVisibility(question, event.target.value === 'draft')}
+                      className={'mr-2 mt-2 cursor-pointer rounded-full border px-3 py-1 text-xs font-bold disabled:opacity-60 ' +
+                        (question.draft ? 'border-slate-300 bg-slate-100 text-slate-700' : 'border-green-200 bg-green-50 text-green-800')}
+                    >
+                      <option value="visible">Hiển thị</option>
+                      <option value="draft">Bản nháp</option>
+                    </select>
+                    <select
+                      aria-label={'Mức lửa của câu hỏi ' + questionTitle}
+                      disabled={changingStatus !== null}
+                      value={fireLevel(question)}
+                      onChange={event => updateQuestionLevels(Number(event.target.value), [question.id])}
+                      className={'mt-2 cursor-pointer rounded-full border px-3 py-1 text-xs font-bold disabled:opacity-60 ' +
+                        (fireLevel(question) ? 'border-amber-200 bg-amber-100 text-amber-800' : 'border-slate-300 bg-slate-50 text-slate-600')}
+                    >
+                      <option value={0}>Không đánh dấu</option>
+                      {[1, 2, 3].map(level => <option key={level} value={level}>{'🔥'.repeat(level)} Mức {level}</option>)}
+                    </select>
                     {topicLabel && <p className="mt-1 text-xs font-bold uppercase text-slate-600">{topicLabel}</p>}
                     <h3 className="mt-1 font-semibold">{questionTitle}</h3>
                     {template?.instructions && <p className="mt-1 line-clamp-2 text-xs text-slate-600">{template.instructions}</p>}
@@ -1181,6 +1215,133 @@ function getReadingGapOptions(data: TemplateData, row: any): string[] {
   return data.options ?? [];
 }
 
+function gapAnswer(data: TemplateData, index: number): string {
+  const row = data.rows[index];
+  return data.correctAnswers?.length ? data.correctAnswers[index] ?? '' : row?.correctAnswer ?? row?.correct ?? '';
+}
+
+function GapRows({ data, onChange }: { data: TemplateData; onChange: (next: TemplateData) => void }) {
+  const rows: any[] = data.rows ?? [];
+  const answers = rows.map((_, i) => gapAnswer(data, i));
+
+  function update(i: number, start: string, end: string, options: string[], correct: string) {
+    const row = rows[i];
+    const next = typeof row === 'string' ? {} : { ...row };
+    next.questionStart = start;
+    next.questionEnd = end;
+    next.answerOptions = options;
+    next.correctAnswer = correct;
+    if ('correct' in next) next.correct = correct;
+    if ('options' in next) next.options = options;
+    for (const key of ['start', 'before']) if (key in next) next[key] = start;
+    for (const key of ['end', 'after']) if (key in next) next[key] = end;
+    answers[i] = correct;
+    onChange({ ...data, rows: rows.map((item, j) => i === j ? next : item), correctAnswers: answers });
+  }
+
+  return <>
+    {rows.map((row, i) => {
+      const [start, end] = getReadingGapParts(row);
+      const options = getReadingGapOptions(data, row);
+      const correct = answers[i];
+      function changeOptions(values: string[]) {
+        const index = options.indexOf(correct);
+        const answer = values.length === options.length && index >= 0 ? values[index] : values.includes(correct) ? correct : '';
+        update(i, start, end, values, answer);
+      }
+      return <fieldset key={i} className="min-w-0 space-y-3 rounded-xl border border-brand-100 bg-sky-50 p-3">
+        <legend className="px-2 font-bold text-brand-700">Chỗ trống {i + 1}</legend>
+        <AdminInput label="Phần trước chỗ trống" value={start} onChange={v => update(i, v, end, options, correct)} />
+        <AdminInput label="Phần sau chỗ trống" value={end} onChange={v => update(i, start, v, options, correct)} />
+        <p className="text-sm font-semibold">Tích vào đáp án đúng</p>
+        {options.map((option, j) => <div key={j} className="flex items-center gap-2">
+          <input type="radio" name={'gap-' + i} aria-label={`Chọn đáp án ${j + 1} cho chỗ trống ${i + 1}`}
+            disabled={!option.trim()} checked={!!correct && option === correct}
+            onChange={() => update(i, start, end, options, option)} />
+          <input className="input min-w-0" aria-label={`Lựa chọn ${j + 1} của chỗ trống ${i + 1}`} value={option}
+            onChange={e => changeOptions(options.map((v, k) => k === j ? e.target.value : v))} />
+          <button type="button" aria-label="Xóa lựa chọn" className="p-2 text-red-600"
+            onClick={() => changeOptions(options.filter((_, k) => k !== j))}><Trash2 size={16} /></button>
+        </div>)}
+        <div className="flex flex-wrap justify-between gap-2 text-sm font-bold">
+          <button type="button" className="text-brand-700" onClick={() => changeOptions([...options, ''])}>+ Thêm lựa chọn</button>
+          <button type="button" className="text-red-600" onClick={() => onChange({ ...data,
+            rows: rows.filter((_, j) => j !== i), correctAnswers: answers.filter((_, j) => j !== i)
+          })}>Xóa chỗ trống</button>
+        </div>
+      </fieldset>;
+    })}
+    <button type="button" className="btn-secondary" onClick={() => onChange({ ...data,
+      rows: [...rows, { questionStart: '', questionEnd: '', answerOptions: ['', '', ''], correctAnswer: '' }],
+      correctAnswers: [...answers, '']
+    })}>+ Thêm chỗ trống</button>
+  </>;
+}
+
+function readingOrder(data: TemplateData) {
+  const display: string[] = data.displaySentences?.length ? data.displaySentences : data.sentences ?? [];
+  const answers: string[] = data.correctSentences?.length ? data.correctSentences :
+    data.correctOrder?.length ? data.correctOrder : data.sentences ?? [];
+  const remaining = display.map((_, i) => i);
+  const order = answers.map(sentence => {
+    const match = remaining.findIndex(i => display[i] === sentence);
+    return match < 0 ? -1 : remaining.splice(match, 1)[0];
+  });
+  return { display, order, valid: !remaining.length && !order.includes(-1) };
+}
+
+function SentenceOrderEditor({ data, onChange }: { data: TemplateData; onChange: (next: TemplateData) => void }) {
+  const { display, order, valid } = readingOrder(data);
+  function update(values: string[], indices: number[], removed = -1) {
+    const sentences = values.filter((_, i) => i !== removed);
+    const correctSentences = indices.map(i => values[i]);
+    const next = { ...data, sentences, displaySentences: sentences, correctSentences } as TemplateData;
+    if ('correctOrder' in data) next.correctOrder = correctSentences;
+    for (const key of ['translations', 'translationMap', 'vietnameseTranslations', 'viTranslations']) {
+      if (Array.isArray(data[key])) next[key] = indices.map(i => data[key][order.indexOf(i)] ?? '');
+    }
+    onChange(next);
+  }
+
+  function move(from: number, to: number) {
+    const indices = [...order];
+    indices.splice(to, 0, indices.splice(from, 1)[0]);
+    update(display, indices);
+  }
+
+  if (!valid) return <div className="space-y-2">
+    <p className="text-amber-800">Đáp án cũ không khớp với đề bài. Kiểm tra trước khi lập lại thứ tự.</p>
+    <ol>{(data.correctSentences?.length ? data.correctSentences : data.correctOrder ?? data.sentences ?? []).map(
+      (s: string, i: number) => <li key={i}>{i + 1}. {s}</li>)}</ol>
+    <button type="button" className="btn-secondary" onClick={() => update(display, display.map((_, i) => i))}>Dùng danh sách đề bài để xếp lại</button>
+  </div>;
+
+  return <>
+    <h3 className="font-bold">Các câu trong đề bài</h3>
+    {display.map((sentence, i) => <div key={i} className="flex items-center gap-2">
+      <span className="font-bold text-brand-700">{i + 1}</span>
+      <textarea className="input min-h-16 flex-1 py-2 text-sm" aria-label={`Câu đề bài ${i + 1}`} value={sentence}
+        onChange={e => update(display.map((s, j) => j === i ? e.target.value : s), order)} />
+      <button type="button" aria-label={`Xóa câu ${i + 1}`} className="p-2 text-red-600" onClick={() => {
+        update(display, order.filter(j => j !== i), i);
+      }}><Trash2 size={16} /></button>
+    </div>)}
+    <button type="button" className="btn-secondary" onClick={() => update([...display, ''], [...order, display.length])}>+ Thêm câu</button>
+    <section className="space-y-2 rounded-xl border border-green-200 bg-green-50 p-3">
+      <h3 className="font-bold text-green-900">Thứ tự đáp án đúng</h3>
+      <p className="text-sm">Dùng mũi tên để xếp từ trên xuống. Thứ tự đề bài giữ nguyên.</p>
+      {order.map((index, rank) => <div key={index} className="flex items-center gap-2 rounded-lg border bg-white p-2 text-sm">
+        <strong className="text-green-700">{rank + 1}.</strong>
+        <span className="min-w-0 flex-1 break-words">{display[index] || 'Chưa nhập câu'}</span>
+        <button type="button" className="p-2 text-xl disabled:opacity-25" aria-label={`Đưa đáp án ${rank + 1} lên`}
+          disabled={rank === 0} onClick={() => move(rank, rank - 1)}>↑</button>
+        <button type="button" className="p-2 text-xl disabled:opacity-25" aria-label={`Đưa đáp án ${rank + 1} xuống`}
+          disabled={rank === order.length - 1} onClick={() => move(rank, rank + 1)}>↓</button>
+      </div>)}
+    </section>
+  </>;
+}
+
 function TemplateEditor({ data, onChange }: { data: TemplateData; onChange: (data: TemplateData) => void }) {
   function patch(key: string, value: unknown) {
     onChange({ ...data, [key]: value });
@@ -1251,8 +1412,7 @@ function TemplateEditor({ data, onChange }: { data: TemplateData; onChange: (dat
       <>
         <AdminTextarea label="Hướng dẫn" value={data.instructions ?? ''} onChange={(value) => patch('instructions', value)} />
         <AdminTextarea label="Nội dung trước câu hỏi" value={data.before ?? ''} onChange={(value) => patch('before', value)} />
-        <AdminTextarea label="Dòng câu hỏi gap-fill, dùng ___ làm chỗ trống" value={list(data.rows)} onChange={(value) => patch('rows', listValue(value))} />
-        <AdminTextarea label="Lựa chọn dropdown - mỗi dòng 1 đáp án" value={list(data.options)} onChange={(value) => patch('options', listValue(value))} />
+        <GapRows data={data} onChange={onChange} />
         <AdminTextarea label="Nội dung sau câu hỏi" value={data.after ?? ''} onChange={(value) => patch('after', value)} />
       </>
     );
@@ -1262,7 +1422,7 @@ function TemplateEditor({ data, onChange }: { data: TemplateData; onChange: (dat
     return commonFields(
       <>
         <AdminTextarea label="Hướng dẫn" value={data.instructions ?? ''} onChange={(value) => patch('instructions', value)} />
-        <AdminTextarea label="Các câu sắp xếp - mỗi dòng 1 câu" value={list(data.sentences)} onChange={(value) => patch('sentences', listValue(value))} />
+        <SentenceOrderEditor data={data} onChange={onChange} />
       </>
     );
   }
@@ -1348,6 +1508,18 @@ function AdminTextarea({ label, value, onChange }: { label: string; value: strin
   );
 }
 
+function forumPreviewText(text = '') {
+  // Only render bold spans. All other markup stays escaped by React.
+  let bold = false;
+  return text.split(/(<\/?strong\b[^>]*>|&lt;\/?strong&gt;)/gi).map((part, index) => {
+    if (index % 2) {
+      bold = !/^(?:<|&lt;)\//i.test(part);
+      return null;
+    }
+    return bold ? <strong key={index}>{part}</strong> : part;
+  });
+}
+
 function TemplatePreview({ data }: { data: TemplateData }) {
   return (
     <div className="rounded-xl border border-brand-100 bg-white p-3">
@@ -1423,7 +1595,7 @@ function AdminTemplateRenderer({ data }: { data: TemplateData }) {
         <h1 className="mb-3 text-xl font-extrabold">Reading Question <PreviewNumber /> of {data.total}</h1>
         <h2 className="mb-4 text-xl font-bold text-red-600">Topic: {data.topic}</h2>
         <p className="mb-4 text-sm font-semibold">{data.instructions}</p>
-        <div className="space-y-2">{(data.sentences ?? []).map((sentence: string) => <div className="rounded border border-slate-300 p-3 text-sm" key={sentence}>{sentence}</div>)}</div>
+        <div className="space-y-2">{readingOrder(data).display.map((sentence, i) => <div className="rounded border border-slate-300 p-3 text-sm" key={i}>{sentence}</div>)}</div>
       </PreviewPaper>
     );
   }
@@ -1432,10 +1604,18 @@ function AdminTemplateRenderer({ data }: { data: TemplateData }) {
     return (
       <PreviewPaper>
         <h1 className="mb-3 text-2xl font-extrabold">Reading Question 4 (1/{data.total})</h1>
-        <h2 className="mb-4 text-xl font-bold text-red-600">Topic: {data.topic}</h2>
+        <h2 className="mb-4 text-xl font-bold text-red-600">Topic: {forumPreviewText(data.topic ?? '')}</h2>
         <div className="grid gap-5 lg:grid-cols-2">
-          <div><p className="mb-3 text-sm font-bold">{data.leftTitle}</p>{(data.opinions ?? []).map((item: string) => <p className="mb-3 text-sm" key={item}>{item}</p>)}</div>
-          <div className="space-y-3">{(data.questions ?? []).map((item: string) => <div className="grid grid-cols-[1fr_90px] gap-2 text-sm" key={item}><span>{item}</span><PreviewSelect options={data.options ?? []} compact /></div>)}</div>
+          <div>
+            <p className="mb-3 text-sm font-bold">{forumPreviewText(data.leftTitle ?? '')}</p>
+            {(data.opinions ?? []).map((item: string, i: number) =>
+              <p className="mb-3 text-sm" key={i}>{forumPreviewText(item)}</p>)}
+          </div>
+          <div className="space-y-3">{(data.questions ?? []).map((item: string, i: number) =>
+            <div className="grid grid-cols-[1fr_90px] gap-2 text-sm" key={i}>
+              <span>{forumPreviewText(item)}</span>
+              <PreviewSelect options={data.options ?? []} compact />
+            </div>)}</div>
         </div>
       </PreviewPaper>
     );

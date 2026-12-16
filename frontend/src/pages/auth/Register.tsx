@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, KeyRound, LockKeyhole, Mail, UserRound } from 'lucide-react';
 import { publicApi, unwrap } from '../../api/client';
 import { useAuthStore } from '../../store/authStore';
+import { GoogleAuthButton } from './GoogleAuthButton';
 import { AuthShell } from './AuthShell';
 
 function otpErrorMessage(error: any, fallback: string) {
@@ -78,7 +79,7 @@ export function Register() {
     <AuthShell
       title={step === 'form' ? 'Tạo tài khoản' : 'Xác nhận OTP'}
       subtitle={step === 'form'
-        ? 'Nhập thông tin đăng ký. Hệ thống sẽ gửi mã OTP về Gmail/email của bạn.'
+        ? 'Đăng ký bằng Google hoặc nhận mã OTP qua email.'
         : `Mã OTP đã được gửi tới ${email}. Nhập đủ 6 số để kích hoạt tài khoản.`}
     >
       {step === 'form' ? (
@@ -89,6 +90,7 @@ export function Register() {
           <button className="btn-primary h-14 w-full rounded-2xl text-base" disabled={loading}>
             {loading ? 'Đang gửi OTP...' : 'Gửi mã OTP'} {!loading && <ArrowRight size={19} />}
           </button>
+          <GoogleAuthButton label="Đăng ký bằng Google" disabled={loading} />
         </form>
       ) : (
         <form onSubmit={submitOtp} className="space-y-5">

@@ -21,13 +21,18 @@ html body .student-shell.parts-design-shell .parts-design-page .parts-skill-sele
 }
 html body .student-shell.parts-design-shell .parts-design-page .parts-skill-selector > button :is(svg, span, small) { color: inherit !important; }
 html body .student-shell.parts-design-shell .parts-design-page .parts-skill-selector .parts-skill-icon { background: transparent !important; }
-.parts-design-shell > main > div { max-width: 1120px; padding-top: 34px; }
-.parts-design-page { max-width: 100%; margin: 0 auto; }
+.student-shell.parts-design-shell > main > .student-page-content {
+  max-width: none;
+  padding: 0 0 2rem;
+  container-type: inline-size;
+}
+.parts-design-page { max-width: 1200px; margin: 0 auto; padding-inline: clamp(16px, 4vw, 40px); }
 .student-shell .parts-design-page .practice-selection-hero {
   min-height: 205px;
-  border: 1px solid #294660;
-  border-radius: 22px;
-  padding: 22px 36px 28px;
+  margin-inline: calc(50% - 50cqw);
+  border: 0;
+  border-radius: 0;
+  padding: 32px clamp(24px, 5vw, 120px) 38px;
   background: radial-gradient(ellipse at 85% 12%, #304c69 0, transparent 55%), linear-gradient(115deg, #102b47, #173957);
   box-shadow: 0 12px 26px #15334a16;
   isolation: isolate;
@@ -99,7 +104,6 @@ html:root body .student-shell.student-night .parts-design-page .parts-selection-
 .parts-design-page .grid > a.group > p:first-of-type { color: #657792; font-size: 12px; }
 .parts-design-page .grid > a.group > span:last-child { min-height: 43px; height: 43px; margin-top: 22px; border-radius: 12px; background: linear-gradient(#ed1029, #c40017); color: #fff; box-shadow: 0 5px 12px #d8082225; }
 @media (max-width: 767px) {
-  .parts-design-shell > main > div { padding-top: 20px; }
   .student-shell .parts-design-page .practice-selection-hero { padding: 22px; min-height: 210px; }
   .parts-design-page .practice-selection-hero > p:last-of-type { max-width: 72%; font-size: 13px; }
   .parts-golden-book { right: -16px; bottom: 2px; width: 36%; height: 65%; opacity: .85; }

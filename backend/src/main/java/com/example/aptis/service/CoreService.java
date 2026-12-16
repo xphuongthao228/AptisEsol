@@ -163,14 +163,14 @@ public class CoreService {
 
     public List<CoreDtos.TestResponse> tests() {
         return tests.findByDeletedAtIsNull().stream()
-                .map(test -> mapper.test(test, questions.countByTestIdAndDeletedAtIsNull(test.getId())))
+                .map(test -> mapper.test(test, questions.countByTestIdAndDeletedAtIsNullAndDraftFalse(test.getId())))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public CoreDtos.TestResponse test(Long id) {
         Test test = tests.findById(id).orElseThrow(() -> new ResourceNotFoundException("Test not found"));
-        return mapper.test(test, questions.countByTestIdAndDeletedAtIsNull(test.getId()));
+        return mapper.test(test, questions.countByTestIdAndDeletedAtIsNullAndDraftFalse(test.getId()));
     }
 
     @Transactional(readOnly = true)
@@ -383,7 +383,7 @@ public class CoreService {
         Test test = new Test();
         applyTest(test, request);
         Test saved = tests.save(test);
-        return mapper.test(saved, questions.countByTestIdAndDeletedAtIsNull(saved.getId()));
+        return mapper.test(saved, questions.countByTestIdAndDeletedAtIsNullAndDraftFalse(saved.getId()));
     }
 
     @Transactional
@@ -391,7 +391,7 @@ public class CoreService {
         Test test = tests.findById(id).orElseThrow(() -> new ResourceNotFoundException("Test not found"));
         applyTest(test, request);
         Test saved = tests.save(test);
-        return mapper.test(saved, questions.countByTestIdAndDeletedAtIsNull(saved.getId()));
+        return mapper.test(saved, questions.countByTestIdAndDeletedAtIsNullAndDraftFalse(saved.getId()));
     }
 
     @Transactional
@@ -423,7 +423,7 @@ public class CoreService {
             test.setDurationMinutes(source.getDurationMinutes());
             test.setStatus(source.getStatus());
             test.setMode(source.getMode() == null ? TestMode.EXAM : source.getMode());
-            test.setFeatured(sourceQuestion.isFeatured() || source.isFeatured());
+            test.setFireLevel(Math.max(sourceQuestion.getFireLevel(), source.getFireLevel()));
             Test savedTest = tests.save(test);
 
             Question copy = copyQuestion(sourceQuestion, savedTest, 1);
@@ -464,7 +464,8 @@ public class CoreService {
             test.setStatus(request.status());
         if (request.mode() != null)
             test.setMode(request.mode());
-        test.setFeatured(Boolean.TRUE.equals(request.featured()));
+        if (request.fireLevel() != null) test.setFireLevel(request.fireLevel());
+        else test.setFeatured(Boolean.TRUE.equals(request.featured()));
     }
 
     private Question copyQuestion(Question source, Test targetTest, int sortOrder) {
@@ -478,7 +479,8 @@ public class CoreService {
         copy.setExplanation(source.getExplanation());
         copy.setPoints(source.getPoints());
         copy.setSortOrder(sortOrder);
-        copy.setFeatured(source.isFeatured());
+        copy.setFireLevel(source.getFireLevel());
+        copy.setDraft(source.isDraft());
 
         source.getAnswers().forEach(sourceAnswer -> {
             Answer answer = new Answer();
@@ -715,7 +717,8 @@ public class CoreService {
         q.setExplanation(text(item, "explanation", ""));
         q.setPoints(intValue(item, "points", 1));
         q.setSortOrder(intValue(item, "sort_order", sortOrder));
-        q.setFeatured(boolValue(item, "featured", false));
+        q.setFireLevel(intValue(item, "fire_level", intValue(item, "fireLevel",
+                boolValue(item, "featured", false) ? 1 : 0)));
         q.setContent(fullTestQuestionContent(item, skillType));
         return q;
     }
@@ -1025,6 +1028,7 @@ public class CoreService {
     public List<CoreDtos.LessonResponse> lessons(com.example.aptis.enums.SkillType skill) {
         return lessons.findByDeletedAtIsNullOrderByUpdatedAtDesc().stream()
                 .filter(lesson -> skill == null || lesson.getSkill() == skill)
+                .sorted(VIDEO_ORDER)
                 .map(mapper::lesson)
                 .toList();
     }
@@ -1037,10 +1041,37 @@ public class CoreService {
     }
 
     @Transactional
-    public CoreDtos.LessonResponse saveLesson(CoreDtos.LessonRequest request) {
+    public CoreDtos.LessonResponse saveLesson(CoreDtos.LessonRequest request, Integer position) {
         Lesson lesson = new Lesson();
         applyLesson(lesson, request);
+        if (position != null) placeVideo(lesson, position);
         return mapper.lesson(lessons.save(lesson));
+    }
+
+    // Stable sorting keeps the previous newest-first order for unranked lessons.
+    private static final Comparator<Lesson> VIDEO_ORDER = Comparator.comparing(
+            Lesson::getVideoPosition, Comparator.nullsLast(Comparator.naturalOrder()));
+
+    @Transactional
+    public void moveVideo(Long id, int position) {
+        Lesson lesson = lessons.findById(id).orElseThrow(() -> new ResourceNotFoundException("Lesson not found"));
+        placeVideo(lesson, position);
+    }
+
+    private void placeVideo(Lesson target, int position) {
+        if (!publishedVideo(target)) throw new IllegalArgumentException("Expected a published video");
+        var videos = new ArrayList<>(lessons.findByDeletedAtIsNullOrderByUpdatedAtDesc().stream()
+                .filter(CoreService::publishedVideo)
+                .filter(video -> !video.getId().equals(target.getId()))
+                .sorted(VIDEO_ORDER).toList());
+        if (position < 1 || position > videos.size() + 1) throw new IllegalArgumentException("Invalid video position");
+        videos.add(position - 1, target);
+        for (int i = 0; i < videos.size(); i++) videos.get(i).setVideoPosition(i + 1);
+    }
+
+    private static boolean publishedVideo(Lesson lesson) {
+        return lesson.getDeletedAt() == null && lesson.getStatus() == com.example.aptis.enums.TestStatus.PUBLISHED
+                && lesson.getResourceType() == com.example.aptis.enums.LessonResourceType.VIDEO;
     }
 
     @Transactional
@@ -1068,6 +1099,7 @@ public class CoreService {
         lesson.setResourceType(request.resourceType() == null ? com.example.aptis.enums.LessonResourceType.TIP : request.resourceType());
         lesson.setResourceUrl(request.resourceUrl());
         lesson.setPartLabel(request.partLabel());
+        if (!publishedVideo(lesson)) lesson.setVideoPosition(null);
     }
 
     @Transactional
@@ -1112,53 +1144,41 @@ public class CoreService {
     }
 
     public List<CoreDtos.PredictionResponse> predictions(com.example.aptis.enums.SkillType skill,
-            boolean publishedOnly) {
-        List<Prediction> list;
-        if (skill != null && publishedOnly) {
-            list = predictions.findBySkillAndStatusAndDeletedAtIsNullOrderByPriorityAscUpdatedAtDesc(
-                    skill, com.example.aptis.enums.TestStatus.PUBLISHED);
-        } else if (skill != null) {
-            list = predictions.findBySkillAndDeletedAtIsNullOrderByPriorityAscUpdatedAtDesc(skill);
-        } else if (publishedOnly) {
-            list = predictions.findByStatusAndDeletedAtIsNullOrderByPriorityAscUpdatedAtDesc(
-                    com.example.aptis.enums.TestStatus.PUBLISHED);
-        } else {
-            list = predictions.findByDeletedAtIsNullOrderByPriorityAscUpdatedAtDesc();
-        }
-        return list.stream().map(mapper::prediction).toList();
+            boolean publishedOnly, boolean rapidKey) {
+        var status = publishedOnly ? com.example.aptis.enums.TestStatus.PUBLISHED : null;
+        return predictions.findVisible(rapidKey, skill, status).stream().map(mapper::prediction).toList();
     }
 
     public CoreDtos.PredictionResponse prediction(Long id) {
-        Prediction prediction = predictions.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Prediction not found"));
-        if (prediction.getDeletedAt() != null)
-            throw new ResourceNotFoundException("Prediction not found");
-        return mapper.prediction(prediction);
+        return mapper.prediction(findPrediction(id, false));
     }
 
     @Transactional
-    public CoreDtos.PredictionResponse savePrediction(CoreDtos.PredictionRequest request) {
+    public CoreDtos.PredictionResponse savePrediction(CoreDtos.PredictionRequest request, boolean rapidKey) {
         Prediction prediction = new Prediction();
+        prediction.setRapidKey(rapidKey);
         applyPrediction(prediction, request);
         return mapper.prediction(predictions.save(prediction));
     }
 
     @Transactional
-    public CoreDtos.PredictionResponse updatePrediction(Long id, CoreDtos.PredictionRequest request) {
-        Prediction prediction = predictions.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Prediction not found"));
-        if (prediction.getDeletedAt() != null)
-            throw new ResourceNotFoundException("Prediction not found");
+    public CoreDtos.PredictionResponse updatePrediction(Long id, CoreDtos.PredictionRequest request, boolean rapidKey) {
+        Prediction prediction = findPrediction(id, rapidKey);
         applyPrediction(prediction, request);
         return mapper.prediction(predictions.save(prediction));
     }
 
     @Transactional
-    public void deletePrediction(Long id) {
-        Prediction prediction = predictions.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Prediction not found"));
+    public void deletePrediction(Long id, boolean rapidKey) {
+        Prediction prediction = findPrediction(id, rapidKey);
         prediction.setDeletedAt(LocalDateTime.now());
         predictions.save(prediction);
+    }
+
+    private Prediction findPrediction(Long id, boolean rapidKey) {
+        return predictions.findById(id)
+                .filter(item -> item.getDeletedAt() == null && Boolean.TRUE.equals(item.getRapidKey()) == rapidKey)
+                .orElseThrow(() -> new ResourceNotFoundException("Prediction not found"));
     }
 
     private void applyPrediction(Prediction prediction, CoreDtos.PredictionRequest request) {
@@ -1172,15 +1192,16 @@ public class CoreService {
                 .setStatus(request.status() == null ? com.example.aptis.enums.TestStatus.PUBLISHED : request.status());
     }
 
-    public List<CoreDtos.QuestionResponse> questions(Long testId) {
+    public List<CoreDtos.QuestionResponse> questions(Long testId, boolean includeDrafts) {
         List<Question> list = testId == null
                 ? questions.findByDeletedAtIsNullOrderBySortOrderAsc()
                 : questions.findByTestIdAndDeletedAtIsNullOrderBySortOrderAsc(testId);
-        return list.stream().map(mapper::question).toList();
+        return list.stream().filter(q -> includeDrafts || !q.isDraft()).map(mapper::question).toList();
     }
 
-    public CoreDtos.QuestionResponse question(Long id) {
+    public CoreDtos.QuestionResponse question(Long id, boolean includeDrafts) {
         return mapper.question(questions.findWithAnswersById(id)
+                .filter(q -> includeDrafts || !q.isDraft())
                 .orElseThrow(() -> new ResourceNotFoundException("Question not found")));
     }
 
@@ -1197,6 +1218,22 @@ public class CoreService {
         q.getAnswers().clear();
         applyQuestion(q, request);
         return mapper.question(questions.save(q));
+    }
+
+    @Transactional
+    public CoreDtos.QuestionResponse setQuestionFireLevel(Long id, int level) {
+        Question question = questions.findWithAnswersById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Question not found"));
+        question.setFireLevel(level);
+        return mapper.question(question);
+    }
+
+    @Transactional
+    public CoreDtos.QuestionResponse setQuestionDraft(Long id, boolean draft) {
+        Question question = questions.findWithAnswersById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Question not found"));
+        question.setDraft(draft);
+        return mapper.question(question);
     }
 
     @Transactional
@@ -1378,7 +1415,7 @@ public class CoreService {
         q.setExplanation(csv(record, "explanation", ""));
         q.setPoints(parseInteger(record, "points", 1));
         q.setSortOrder(parseInteger(record, "sort_order", defaultSortOrder));
-        q.setFeatured(parseBoolean(csv(record, "featured", "false")));
+        q.setFireLevel(parseInteger(record, "fire_level", parseBoolean(csv(record, "featured", "false")) ? 1 : 0));
         if (listeningPart1) {
             String paragraph = firstNonBlank(q.getScriptText(), q.getExplanation());
             q.setScriptText(paragraph);
@@ -1953,6 +1990,7 @@ public class CoreService {
     }
 
     private void applyQuestion(Question q, CoreDtos.QuestionRequest request) {
+        if (request.draft() != null) q.setDraft(request.draft());
         q.setTest(tests.findById(request.testId()).orElseThrow(() -> new ResourceNotFoundException("Test not found")));
         if (request.type() != null)
             q.setType(request.type());
@@ -1965,7 +2003,8 @@ public class CoreService {
             q.setPoints(request.points());
         if (request.sortOrder() != null)
             q.setSortOrder(request.sortOrder());
-        q.setFeatured(Boolean.TRUE.equals(request.featured()));
+        if (request.fireLevel() != null) q.setFireLevel(request.fireLevel());
+        else q.setFeatured(Boolean.TRUE.equals(request.featured()));
         if (request.answers() != null) {
             request.answers().forEach(a -> {
                 Answer answer = new Answer();
@@ -1988,7 +2027,7 @@ public class CoreService {
         int score = 0;
         int max = 0;
         for (CoreDtos.SubmitAnswerRequest item : request.answers()) {
-            Question q = questions.findById(item.questionId())
+            Question q = questions.findById(item.questionId()).filter(question -> !question.isDraft())
                     .orElseThrow(() -> new ResourceNotFoundException("Question not found"));
             if (!Objects.equals(q.getTest().getId(), test.getId())) {
                 throw new IllegalArgumentException("Question does not belong to this test");
@@ -2024,7 +2063,7 @@ public class CoreService {
     @Transactional
     public CoreDtos.SubmissionAnswerResponse savePracticeScore(String email, CoreDtos.PracticeScoreRequest request) {
         User user = users.findByEmailAndDeletedAtIsNull(email).orElseThrow();
-        Question question = questions.findById(request.questionId())
+        Question question = questions.findById(request.questionId()).filter(q -> !q.isDraft())
                 .orElseThrow(() -> new ResourceNotFoundException("Question not found"));
         Answer selected = request.answerId() == null ? null : answers.findById(request.answerId()).orElse(null);
         if (selected != null && !Objects.equals(selected.getQuestion().getId(), question.getId())) {

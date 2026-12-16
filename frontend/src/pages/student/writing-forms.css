@@ -119,3 +119,71 @@ html .student-shell .writing-bank-page button.writing-bank-sidebar-toggle {
 }
 html .student-shell .writing-bank-page button.writing-bank-sidebar-toggle svg { color: inherit !important; }
 .writing-bank-sidebar-toggle:focus-visible { outline: 2px solid #ff4e87; outline-offset: 3px; }
+
+.student-night .writing-forms {
+  --wf-pink: #a6194e;
+  color: var(--night-text);
+}
+
+html .student-shell.student-night .writing-bank-page header.writing-bank-title,
+.student-night .writing-forms :is(.wf-panel, .wf-item, .wf-part-tabs button, .wf-list-heading small) {
+  background: var(--night-panel) !important;
+  border-color: var(--night-border) !important;
+}
+
+html .student-shell.student-night .writing-bank-page header.writing-bank-title h1,
+.student-night .writing-forms :is(.wf-word-group h4, .wf-item-text strong, .wf-detail-heading h2) {
+  color: var(--night-text) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+html .student-shell.student-night .writing-bank-page header.writing-bank-title p,
+.student-night .writing-forms :is(.wf-filter-part, .wf-filters label, .wf-item-text > span, .wf-detail-heading p,
+  .wf-formula p, .wf-phrases p, .wf-translation, .wf-detail-footer button:not(.saved), .wf-action,
+  .wf-empty, .wf-word-answer p, .wf-word-hint, .wf-part-tabs button span) {
+  color: var(--night-secondary) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+.student-night .writing-forms :is(.wf-word-group, .wf-detail-tabs, .wf-formula, .wf-example) {
+  background: var(--night-input);
+  border-color: var(--night-border);
+}
+
+.student-night .writing-forms :is(.wf-formula strong, .wf-filter-part.active, .wf-item.active, .wf-part-tabs button.active) {
+  color: #ffbfd5;
+  background: #48213d !important;
+  border-color: #d87fa5 !important;
+}
+
+.student-night .writing-forms .wf-reset { color: #ffbfd5; }
+.student-night .writing-forms :is(.wf-item, .wf-filter-part, .wf-part-tabs button):not(.active):is(:hover, :focus-visible) {
+  background: var(--night-hover) !important;
+}
+
+@media (max-width: 767px) {
+  .writing-bank-page #writing-bank-sidebar :is(nav, .mt-6) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .writing-bank-page #writing-bank-sidebar .mt-6 { padding: 8px; }
+  .writing-bank-page #writing-bank-sidebar .mt-6 > p { grid-column: 1 / -1; margin: 0; }
+  .writing-bank-page #writing-bank-sidebar button {
+    height: auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px;
+    gap: 6px;
+    line-height: 1.3;
+  }
+  .writing-bank-page #writing-bank-sidebar svg { flex-shrink: 0; }
+  .wf-part-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wf-list-heading { flex-wrap: wrap; }
+  .wf-list-heading select { max-width: 100%; }
+  .wf-detail-tabs { flex-wrap: wrap; }
+  .wf-detail-tabs button { min-width: 80px; }
+  .writing-forms :is(.wf-detail-tabs button, .wf-detail-footer button, .wf-action) { font-size: 13px; min-height: 44px; }
+  .wf-detail { overflow-wrap: anywhere; }
+}

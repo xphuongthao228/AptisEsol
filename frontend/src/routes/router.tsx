@@ -1,4 +1,5 @@
 ﻿import { lazy } from 'react';
+import { rapidKeysEnabled } from '../features';
 import { createBrowserRouter, Link, Navigate } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
 import { RouteError } from './RouteError';
@@ -17,12 +18,14 @@ const AdminAppearance = lazy(() => import('../pages/admin/AdminAppearance').then
 const AdminAiUsage = lazy(() => import('../pages/admin/AdminAiUsage').then((module) => ({ default: module.AdminAiUsage })));
 const AdminContent = lazy(() => import('../pages/admin/AdminContent').then((module) => ({ default: module.AdminContent })));
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard').then((module) => ({ default: module.AdminDashboard })));
+const AdminVideos = lazy(() => import('../pages/admin/AdminVideos'));
 const AdminLessons = lazy(() => import('../pages/admin/AdminLessons').then((module) => ({ default: module.AdminLessons })));
 const AdminMedia = lazy(() => import('../pages/admin/AdminMedia').then((module) => ({ default: module.AdminMedia })));
 const AdminLearningMaterials = lazy(() => import('../pages/admin/AdminLearningMaterials').then((module) => ({ default: module.AdminLearningMaterials })));
 const AdminMockTests = lazy(() => import('../pages/admin/AdminMockTests').then((module) => ({ default: module.AdminMockTests })));
 const AdminNotifications = lazy(() => import('../pages/admin/AdminNotifications').then((module) => ({ default: module.AdminNotifications })));
 const AdminPredictions = lazy(() => import('../pages/admin/AdminPredictions').then((module) => ({ default: module.AdminPredictions })));
+const AdminRapidKeys = lazy(() => import('../pages/rapid/AdminRapidKeys').then((module) => ({ default: module.AdminRapidKeys })));
 const AdminDiscounts = lazy(() => import('../pages/admin/AdminDiscounts').then(module => ({default:module.AdminDiscounts})));
 const AdminRevenue = lazy(() => import('../pages/admin/AdminRevenue').then((module) => ({ default: module.AdminRevenue })));
 const AdminWithdrawals = lazy(() => import('../pages/admin/AdminWithdrawals').then((module) => ({ default: module.AdminWithdrawals })));
@@ -36,10 +39,13 @@ const ExamStrategy = lazy(() => import('../pages/student/ExamStrategy').then((mo
 const Donate = lazy(() => import('../pages/student/Donate').then((module) => ({ default: module.Donate })));
 const ExamHistory = lazy(() => import('../pages/student/ExamHistory').then((module) => ({ default: module.ExamHistory })));
 const Leaderboard = lazy(() => import('../pages/student/Leaderboard').then((module) => ({ default: module.Leaderboard })));
+const VideoLessons = lazy(() => import('../pages/student/VideoLessons'));
 const Lessons = lazy(() => import('../pages/student/Lessons').then((module) => ({ default: module.Lessons })));
 const MockTests = lazy(() => import('../pages/student/MockTests').then((module) => ({ default: module.MockTests })));
 const PracticeRunner = lazy(() => import('../pages/student/PracticeRunner').then((module) => ({ default: module.PracticeRunner })));
 const Predictions = lazy(() => import('../pages/student/Predictions').then((module) => ({ default: module.Predictions })));
+const StudentRapidKeys = lazy(() => import('../pages/rapid/StudentRapidKeys').then((module) => ({ default: module.StudentRapidKeys })));
+const StudentRapidLesson = lazy(() => import('../pages/rapid/StudentRapidKeys').then((module) => ({ default: module.StudentRapidLesson })));
 const Renewal = lazy(() => import('../pages/student/Renewal').then((module) => ({ default: module.Renewal })));
 const Referral = lazy(() => import('../pages/student/Referral').then((module) => ({ default: module.Referral })));
 const Settings = lazy(() => import('../pages/student/Settings').then((module) => ({ default: module.Settings })));
@@ -70,6 +76,7 @@ export const router = createBrowserRouter([
     { index: true, element: <Navigate to="/" replace /> },
     { path: 'ai-practice', element: <AiPracticeDashboard /> },
     { path: 'lessons', element: <Lessons /> },
+    { path: 'video-lessons', element: <VideoLessons /> },
     { path: 'exam-strategy', element: <ExamStrategy /> },
     { path: 'leaderboard', element: <Leaderboard /> },
     { path: 'lessons/:skillType', element: <Lessons /> },
@@ -96,6 +103,21 @@ export const router = createBrowserRouter([
         </SubscriptionGate>
       )
     },
+    ...(rapidKeysEnabled ? [{
+      path: 'rapid-keys',
+      element: (
+        <SubscriptionGate
+          requirePro
+          proTitle="Cần nâng cấp để luyện Key cấp tốc"
+          proDescription="Luyện Key cấp tốc dành cho tài khoản Pro còn hạn."
+        >
+          <StudentRapidKeys />
+        </SubscriptionGate>
+      )
+    },
+    { path: 'rapid-keys/legacy', element: <SubscriptionGate requirePro><Predictions key="rapid-keys" rapidKey /></SubscriptionGate> },
+    { path: 'rapid-keys/:id', element: <SubscriptionGate requirePro><StudentRapidLesson /></SubscriptionGate> },
+    ] : [{ path: 'rapid-keys/*', element: <Navigate to="/" replace /> }]),
     { path: 'renewal', element: <Renewal /> },
     { path: 'referral', element: <ProtectedRoute role="STUDENT" />, children: [
       { index: true, element: <Referral /> }
@@ -157,12 +179,17 @@ export const router = createBrowserRouter([
       { path: 'users', element: <AdminUsers /> },
       { path: 'content', element: <AdminContent /> },
       { path: 'lessons', element: <AdminLessons /> },
+      { path: 'videos', element: <AdminVideos /> },
       { path: 'blog', element: <Navigate to="/admin/learning-materials" replace /> },
       { path: 'learning-materials', element: <AdminLearningMaterials /> },
       { path: 'mock-tests', element: <AdminMockTests /> },
       { path: 'vocabulary', element: <AdminVocabulary /> },
       { path: 'leaderboard', element: <Leaderboard /> },
       { path: 'predictions', element: <AdminPredictions /> },
+      ...(rapidKeysEnabled ? [
+        { path: 'rapid-keys', element: <AdminRapidKeys /> },
+        { path: 'rapid-keys/legacy', element: <AdminPredictions key="rapid-keys" rapidKey /> },
+      ] : [{ path: 'rapid-keys/*', element: <Navigate to="/admin" replace /> }]),
       { path: 'revenue', element: <AdminRevenue /> },
       { path: 'withdrawals', element: <AdminWithdrawals /> },
       { path: 'discounts', element: <AdminDiscounts /> },

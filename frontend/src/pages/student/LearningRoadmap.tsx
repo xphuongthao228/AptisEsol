@@ -64,8 +64,8 @@ export function LearningRoadmap({ mockResults, resultsLoading, goal, onEditGoal 
       {ready && <>
         <span className="learning-map-current-ring" style={{ left: `${activeStage.x}%`, top: `${activeStage.y}%`, width: `${activeStage.width}%`, height: `${activeStage.height}%` }} aria-hidden="true" />
         <div className="learning-map-character-position" style={{ left: `${Math.min(89, Math.max(8, activeStage.x + 4))}%`, top: `${activeStage.y - 27}%` }}>
-          <img src="/images/aptis-roadmap-mascot.png" alt="" aria-hidden="true" className="learning-map-floating-mascot" />
-          <span className="learning-map-current-label">{activeIndex === 10 ? 'Về đích!' : 'Đang học'}</span>
+          <img src="/brand/lingo-floating-robot.png" alt="" aria-hidden="true" className="learning-map-floating-mascot" />
+          {activeIndex === 10 && <span className="learning-map-current-label">Về đích!</span>}
         </div>
       </>}
       {stages.map((stage, index) => <Link key={stage.title} to={stageUrl(index)} className="learning-map-hotspot" aria-label={`Chặng ${index + 1}: ${stage.title}`} title={`${index + 1}. ${stage.title}`} style={{ left: `${stage.x}%`, top: `${stage.y}%`, width: `${stage.width}%`, height: `${stage.height}%` }} />)}

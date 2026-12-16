@@ -1,3 +1,147 @@
+html:root body .student-shell.student-night .writing-bank-page .writing-answer-item > p.whitespace-pre-wrap {
+  color: var(--night-text) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+/* Personal settings */
+html:root body .student-shell.student-night .settings-page .settings-account-identity p,
+html:root body .student-shell.student-night .settings-page form input.input {
+  color: #fff !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+html:root body .student-shell.student-night .settings-page form input.input,
+html:root body .student-shell.student-night .settings-page .settings-email-field {
+  background: #10243f !important;
+  color-scheme: dark;
+}
+
+html:root body .student-shell.student-night .settings-page .settings-account-identity p.text-slate-300,
+html:root body .student-shell.student-night .settings-page .settings-email-field :is(span, svg),
+html:root body .student-shell.student-night .settings-page form input.input::placeholder {
+  color: #c9dbf2 !important;
+  -webkit-text-fill-color: currentColor !important;
+  opacity: 1;
+}
+
+/* Writing answer topics */
+html:root body .student-shell.student-night .writing-bank-page .writing-answers {
+  & > section > div:first-child h2,
+  & > section:first-child button[aria-pressed] > span {
+    color: var(--night-text) !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+
+  & > section > div:first-child p.text-rose-500 {
+    color: #ffadc2 !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+
+  & > section:first-child button[aria-pressed="false"] {
+    background: #132c4b !important;
+  }
+
+  & > section:first-child button[aria-pressed="false"]:is(:hover, :focus-visible) {
+    background: var(--night-hover) !important;
+  }
+
+  & > section:first-child button[aria-pressed="false"] > span.text-slate-500 {
+    color: #d5e5fa !important;
+  }
+
+  & > section:first-child button[aria-pressed="true"] {
+    background: #fff1f2 !important;
+  }
+
+  & > section:first-child button[aria-pressed="true"] > span {
+    color: #a11240 !important;
+  }
+
+  & > section:first-child button[aria-pressed="true"] > span.text-slate-500 {
+    color: #514052 !important;
+  }
+}
+
+/* Writing search and shortcuts */
+html:root body .student-shell.student-night .writing-bank-page .writing-bank-search input.writing-bank-search-input,
+html:root body .student-shell.student-night .writing-bank-page .writing-bank-search ~ button {
+  color: #fff !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+html:root body .student-shell.student-night .writing-bank-page .writing-bank-search input.writing-bank-search-input {
+  background: transparent !important;
+  caret-color: white;
+}
+
+html:root body .student-shell.student-night .writing-bank-page .writing-bank-search input.writing-bank-search-input::placeholder {
+  color: #d5e5fa !important;
+  -webkit-text-fill-color: currentColor !important;
+  opacity: 1 !important;
+}
+
+html:root body .student-shell.student-night .writing-bank-page .writing-bank-search ~ button {
+  background: #132c4b !important;
+}
+
+html:root body .student-shell.student-night .writing-bank-page .writing-bank-search ~ button:is(.bg-amber-50, .bg-blue-50, :hover, :focus-visible) {
+  background: var(--night-hover) !important;
+}
+
+html:root body .student-shell.student-night .writing-bank-page .writing-bank-search ~ button svg:not(.text-amber-400) {
+  color: white !important;
+  stroke: currentColor !important;
+}
+
+/* Writing sidebar */
+.student-night #writing-bank-sidebar button.hover\:bg-slate-50:enabled:is(:hover, :focus-visible) {
+  background: var(--night-hover) !important;
+}
+
+.student-night #writing-bank-sidebar button.hover\:bg-slate-50:enabled:is(:hover, :focus-visible),
+.student-night #writing-bank-sidebar button.hover\:bg-slate-50:enabled:is(:hover, :focus-visible) * {
+  color: #fff !important;
+  -webkit-text-fill-color: currentColor !important;
+  opacity: 1 !important;
+}
+
+.student-night #writing-bank-sidebar button.hover\:bg-slate-50:enabled:is(:hover, :focus-visible) :is(svg, svg *) {
+  stroke: currentColor !important;
+}
+
+/* Let the page background show through the Writing layout. */
+html:root body .student-shell.student-night .writing-bank-page,
+html:root body .student-shell.student-night .writing-bank-page > .writing-bank-layout,
+html:root body .student-shell.student-night .writing-bank-page > .writing-bank-layout > main {
+  background: transparent !important;
+}
+
+/* Writing Guide */
+html:root body .student-shell.student-night .writing-bank-page #writing-bank-sidebar :is(h1, p),
+html:root body .student-shell.student-night .writing-bank-page .writing-guide :is(h1, h2, h3, p, span, li, a, th, td) {
+  color: #f1f6ff !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+html:root body .student-shell.student-night .writing-bank-page .writing-guide :is(header.writing-guide-banner, section, article, thead, tr, th, td, a, [class*="bg-"]) {
+  background: #142e4e !important;
+  border-color: #415d7e !important;
+}
+
+html:root body .student-shell.student-night .writing-bank-page .writing-guide :is(article, thead th, a:hover, a:focus-visible, .rounded-full, .rounded-md, .writing-guide-connectors tr:nth-child(odd) > *) {
+  background: #23456b !important;
+}
+
+html:root body .student-shell.student-night .writing-bank-page .writing-guide .text-slate-500 {
+  color: #d1e1f6 !important;
+}
+
+html:root body .student-shell.student-night .writing-bank-page .writing-guide :is(.text-rose-500, .text-rose-600) { color: #ffacc0 !important; }
+html:root body .student-shell.student-night .writing-bank-page .writing-guide .text-blue-600 { color: #a6d4ff !important; }
+html:root body .student-shell.student-night .writing-bank-page .writing-guide .text-emerald-600 { color: #75efc4 !important; }
+html:root body .student-shell.student-night .writing-bank-page .writing-guide .text-violet-600 { color: #dac1ff !important; }
+html:root body .student-shell.student-night .writing-bank-page .writing-guide .text-orange-600 { color: #ffc697 !important; }
+
 html:root body .student-shell.student-night .student-page-content .prediction-question-link .prediction-question-label {
   color: #f1f5ff !important;
   -webkit-text-fill-color: #f1f5ff !important;
@@ -38,10 +182,21 @@ html:root body .student-shell .student-page-content span.listening-answer-key {
    Keep html/body and the global dark class untouched so exam colors stay intact. */
 html:root body .student-shell.student-night {
   color-scheme: dark;
-  color: #f6f0e9;
+  --night-text: #f5f9ff;
+  --night-secondary: #c9dbf2;
+  --night-input: #10243f;
+  --night-hover: #245181;
+  --night-focus: #ffbc73;
+  --night-raised: #203e61;
+  --mobile-background: #0b1f3a;
+  --mobile-surface: var(--night-panel);
+  --mobile-text: var(--night-text);
+  --mobile-muted: var(--night-secondary);
+  --mobile-border: var(--night-border);
+  color: var(--night-text);
   background: radial-gradient(ellipse at 50% 0, #284e8033, transparent 60%), #0b1f3a !important;
   --night-panel: #122b4d;
-  --night-border: #46678f;
+  --night-border: #405d7e;
 }
 
 /* The full-width main has a separate light background in the base stylesheet.
@@ -72,6 +227,40 @@ html:root body .student-night :is(.dashboard-page, .dashboard-flag-zone, .dashbo
 }
 
 html:root body .student-light { color-scheme: light; }
+
+html:root body .student-shell.student-night :is(.mobile-menu-panel, .mobile-bottom-nav) {
+  background: var(--night-panel) !important;
+  border-color: var(--night-border) !important;
+}
+
+html:root body .student-shell.student-night .mobile-bottom-nav a {
+  color: var(--night-secondary) !important;
+}
+
+html:root body .student-shell.student-night .mobile-bottom-nav a.is-active {
+  color: white !important;
+  background: #236aad !important;
+}
+
+html:root body .student-shell.student-night .mobile-bottom-nav a :is(span, svg) {
+  color: inherit !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+html:root body .student-shell.student-night .student-page-content :is(.card, section.bg-white, article.bg-white, form.bg-white) {
+  border-color: var(--night-border) !important;
+  color: var(--night-text);
+}
+
+html:root body .student-shell.student-night .student-page-content :is(.card, section.bg-white, form.bg-white) > :is(h1,h2,h3) {
+  color: var(--night-text);
+  -webkit-text-fill-color: currentColor;
+}
+
+html:root body .student-shell.student-night .btn-secondary:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--night-hover) !important;
+  color: white !important;
+}
 
 /* Notification rows must not pick up the light hover utility. */
 html:root body .student-shell.student-night #header-notifications {
@@ -163,7 +352,7 @@ html:root body .student-shell.student-night :is(.material-blog-page, .material-b
 }
 
 html:root body .student-shell.student-night .material-blog-page :is(h1, h3) {
-  color: #fff2da !important;
+  color: var(--night-text) !important;
   -webkit-text-fill-color: #fff2da !important;
 }
 
@@ -296,7 +485,7 @@ html:root body .student-shell.student-night .renewal-page input.renewal-payer-na
 html:root body .student-night :is(.card, .learning-panel, .recent-results-card) {
   background: linear-gradient(125deg, #193657, #102744) !important;
   border-color: var(--night-border) !important;
-  box-shadow: inset 0 0 14px #a75bfa0b, 0 0 10px #a75bfa24 !important;
+  box-shadow: 0 6px 18px #03112633 !important;
 }
 
 html:root body .student-shell.student-night .recent-results-card .recent-result-row:is(:hover, :focus-visible) {
@@ -308,7 +497,7 @@ html:root body .student-night :is([class~="bg-white"], [class*="bg-white/"], [cl
 }
 
 html:root body .student-night :is(.learning-summary-grid article, .learning-roadmap-status, .learning-radar-summary > div, .learning-cefr-badge) {
-  background: linear-gradient(120deg, #241a3b, #19142f) !important;
+  background: linear-gradient(120deg, var(--night-raised), var(--night-panel)) !important;
   border-color: var(--night-border) !important;
   color: #ded6e9 !important;
 }
@@ -318,7 +507,7 @@ html:root body .student-night :is(.text-navy, .text-slate-900, .text-slate-800, 
 }
 
 html:root body .student-night :is(.text-slate-700, .text-slate-600, .text-slate-500, .text-gray-600, .text-gray-500, .learning-summary-grid small, .learning-radar-heading p) {
-  color: #c2b9d3 !important;
+  color: var(--night-secondary) !important;
 }
 
 html:root body .student-night :is(.text-brand-700, .text-brand-600, .learning-small-link, .learning-eyebrow) {
@@ -331,12 +520,13 @@ html:root body .student-night .learning-welcome h1 span {
 }
 
 html:root body .student-night :is(.btn-secondary, .input, select, textarea, input:not([type="checkbox"]):not([type="radio"])) {
-  color: #f8eddf !important;
-  background: #211a36 !important;
-  border-color: #80608c !important;
+  color: var(--night-text) !important;
+  -webkit-text-fill-color: currentColor !important;
+  background: var(--night-input) !important;
+  border-color: var(--night-border) !important;
 }
 
-html:root body .student-night :is(input, textarea)::placeholder { color: #a69ab7 !important; }
+html:root body .student-night :is(input, textarea)::placeholder { color: var(--night-secondary) !important; opacity: 1; }
 
 /* The search wrapper owns the surface; keep its nested input transparent. */
 html:root body .student-shell.student-night .history-search-field {
@@ -401,17 +591,17 @@ html:root body .student-shell.student-night > header .header-login-link :where(s
 
 html:root body .student-night > header nav a { background: transparent !important; }
 html:root body .student-night > header nav a:is(:hover, [aria-current="page"]) {
-  background: #a977e326 !important;
-  color: #ffda79 !important;
+  background: var(--color-cta) !important;
+  color: white !important;
 }
 
 html:root body .student-night :is([class~="bg-brand-50"], [class~="bg-orange-50"], [class~="bg-slate-100"]) {
-  background-color: #362341 !important;
+  background-color: var(--night-raised) !important;
 }
 
 html:root body .student-night .student-dashboard > div:first-child {
-  border-color: #cc8b79 !important;
-  box-shadow: 0 0 6px #ffcf7970, 0 0 20px #b95cdb30 !important;
+  border-color: var(--night-border) !important;
+  box-shadow: 0 8px 24px #03112633 !important;
 }
 
 html:root body .student-night .learning-meter { background: #514668; }
@@ -521,6 +711,31 @@ html:root body .student-shell.student-night .student-decor-page .lessons-resourc
 
 html:root body .student-shell.student-night .student-decor-page .lessons-resource-toggle button[aria-pressed="true"] {
   background: #a92b50 !important;
+}
+
+html:root body .student-shell.student-night .student-page-content .ai-practice-page .ai-practice-hero :is(h1, p),
+html:root body .student-shell.student-night .student-page-content .ai-practice-page .ai-part-card[aria-pressed] :is(.ai-part-title, .ai-part-caption) {
+  color: #fff !important;
+  -webkit-text-fill-color: currentColor !important;
+  opacity: 1 !important;
+}
+
+html:root body .student-shell.student-night .student-page-content .ai-practice-page .ai-part-card[aria-pressed="false"] {
+  background: #193657 !important;
+}
+
+html:root body .student-shell.student-night .student-page-content .ai-practice-page .ai-part-card[aria-pressed="false"]:is(:hover, :focus-visible) {
+  background: var(--night-hover) !important;
+}
+
+html:root body .student-shell.student-night .ai-practice-page > :is(.ai-practice-actions, .ai-practice-history-panel, .ai-practice-tip-panel) {
+  background: #132c4b !important;
+  border-color: #405978 !important;
+}
+
+html:root body .student-shell.student-night .ai-practice-page .ai-practice-history-panel :is(article, p.bg-white, .bg-violet-100, .bg-sky-100) {
+  background: #203e61 !important;
+  border-color: #405978 !important;
 }
 
 html:root body .student-shell.student-night .ai-practice-page :is(.ai-practice-history-panel, .ai-practice-tip-panel),

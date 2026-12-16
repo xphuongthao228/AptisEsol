@@ -47,7 +47,7 @@ public class DtoMapper {
     public CoreDtos.TestResponse test(Test test, int questionCount) {
         return new CoreDtos.TestResponse(test.getId(), test.getSkill().getId(), clean(test.getSkill().getName()),
                 clean(test.getTitle()), clean(test.getDescription()), test.getDurationMinutes(), test.getStatus(),
-                resolveTestMode(test), test.isFeatured(), questionCount);
+                resolveTestMode(test), test.isFeatured(), test.getFireLevel(), questionCount);
     }
 
     public CoreDtos.LessonResponse lesson(Lesson lesson) {
@@ -87,7 +87,7 @@ public class DtoMapper {
         return new CoreDtos.QuestionResponse(question.getId(), question.getTest().getId(), question.getType(),
                 clean(question.getContent()), clean(question.getTopic()), clean(question.getAudioUrl()), clean(question.getScriptText()),
                 clean(question.getExplanation()),
-                EXAM_POINT_PER_QUESTION, question.getSortOrder(), question.isFeatured(),
+                EXAM_POINT_PER_QUESTION, question.getSortOrder(), question.isFeatured(), question.getFireLevel(), question.isDraft(),
                 question.getAnswers().stream().sorted(Comparator.comparing(Answer::getSortOrder))
                         .map(answer -> new CoreDtos.AnswerResponse(answer.getId(), clean(answer.getContent()),
                                 answer.isCorrect(), answer.getSortOrder()))

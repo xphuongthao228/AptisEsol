@@ -21,6 +21,9 @@ import lombok.Setter;
         @Index(name = "idx_lessons_status", columnList = "status")
 })
 public class Lesson extends BaseEntity {
+    @Column(name = "video_position")
+    private Integer videoPosition;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private SkillType skill;

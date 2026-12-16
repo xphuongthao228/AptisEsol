@@ -16,9 +16,11 @@ export function useApi<T>(loader: () => Promise<T>, deps: unknown[] = []) {
     setLoading(true);
     setError(null);
 
-    loader()
+    // StrictMode can clean up an effect before its first request starts.
+    Promise.resolve()
+      .then(() => mounted ? loader() : undefined)
       .then((value) => {
-        if (mounted) setData(value);
+        if (mounted && value !== undefined) setData(value);
       })
       .catch((err) => {
         if (!mounted) return;

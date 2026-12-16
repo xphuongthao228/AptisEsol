@@ -199,7 +199,7 @@ export function Dashboard() {
       <StudentLearningDashboard />
       {showCommunityInvite && <CommunityInviteModal onClose={closeCommunityInvite} onHidePermanently={hideCommunityInvitePermanently} />}
       <BlogSection />
-      <div className="mx-auto max-w-[1280px] overflow-hidden rounded-[20px]">
+      <div className="mx-auto max-w-[1440px] overflow-hidden rounded-[20px]">
         <OverviewFooter />
       </div>
       </div>
@@ -213,7 +213,7 @@ export function Dashboard() {
   );
 
   return (
-    <div className="dashboard-page mx-auto w-full max-w-[1120px] overflow-hidden rounded-[20px] bg-[#fff8f2] text-navy">
+    <div className="dashboard-page mx-auto w-full max-w-[1120px] overflow-hidden rounded-[20px] bg-sky-50 text-navy">
       <div className="dashboard-flag-zone relative overflow-hidden">
         <FlagFall />
         <div className="mb-6 overflow-hidden rounded-[20px] sm:mb-8">
@@ -286,7 +286,8 @@ function ZaloContactButton() {
   const contacts = [
     { href: zaloContactUrl, label: 'Admin', description: 'Nhắn Zalo cho admin' },
     { href: zaloCommunityUrl, label: 'Nhóm 1', description: 'Tham gia nhóm Zalo 1' },
-    { href: zaloCommunityUrl2, label: 'Nhóm 2', description: 'Tham gia nhóm Zalo 2' }
+    { href: zaloCommunityUrl2, label: 'Nhóm 2', description: 'Tham gia nhóm Zalo 2' },
+    { href: zaloCommunityUrl3, label: 'Nhóm 3', description: 'Tham gia nhóm Zalo 3' }
   ];
   return (
     <div ref={containerRef} className="dashboard-zalo-contact fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-5 z-40 flex flex-col gap-4" aria-label="Liên hệ Zalo">
@@ -435,14 +436,14 @@ function StudentLearningDashboard() {
         </div>
         <div className="learning-summary-grid">
           <DailyPracticeGoal />
-          <article className="learning-goal-card"><span className="learning-stat-icon bg-amber-50 text-amber-500"><Trophy size={21} /></span><div className="min-w-0 flex-1"><p className="learning-eyebrow">MỤC TIÊU THI</p><strong>{learningGoal ? `Aptis ${learningGoal.level}` : 'Chinh phục Aptis B2'}</strong><p className="mt-2 text-xs text-slate-500">{learningGoal ? `Ngày thi: ${formatGoalDate(learningGoal.examDate)}` : 'Đặt ngày thi và band điểm của bạn'}</p><button type="button" onClick={openGoalDialog} className="learning-small-link learning-goal-trigger mt-2" aria-haspopup="dialog">Điều chỉnh mục tiêu →</button></div></article>
-          <article><span className="learning-stat-icon bg-emerald-50 text-emerald-500"><TrendingUp size={21} /></span><div className="min-w-0 flex-1"><p className="learning-eyebrow">NĂNG LỰC HIỆN TẠI</p><strong>{level}</strong><p className="mt-2 text-xs text-slate-500">Điểm trung bình {averageScore}%</p><Link to={placementTestUrl} className="learning-small-link mt-2 inline-block">Thi thử đầu vào →</Link></div></article>
+          <article className="learning-goal-card"><span className="learning-stat-icon bg-brand-50 text-brand-600"><Trophy size={21} /></span><div className="min-w-0 flex-1"><p className="learning-eyebrow">MỤC TIÊU THI</p><strong>{learningGoal ? `Aptis ${learningGoal.level}` : 'Chinh phục Aptis B2'}</strong><p className="mt-2 text-xs text-slate-500">{learningGoal ? `Ngày thi: ${formatGoalDate(learningGoal.examDate)}` : 'Đặt ngày thi và band điểm của bạn'}</p><button type="button" onClick={openGoalDialog} className="learning-small-link learning-goal-trigger mt-2" aria-haspopup="dialog">Điều chỉnh mục tiêu →</button></div></article>
+          <article><span className="learning-stat-icon bg-brand-50 text-brand-600"><TrendingUp size={21} /></span><div className="min-w-0 flex-1"><p className="learning-eyebrow">NĂNG LỰC HIỆN TẠI</p><strong>{level}</strong><p className="mt-2 text-xs text-slate-500">Điểm trung bình {averageScore}%</p><Link to={placementTestUrl} className="learning-small-link mt-2 inline-block">Thi thử đầu vào →</Link></div></article>
         </div>
       </section>
       <LearningRoadmap mockResults={mockResults} resultsLoading={loadingMockResults} goal={learningGoal} onEditGoal={openGoalDialog} />
       <section>
         <div className="learning-section-heading"><div><h2>📚 Cụm 1: Học Tập & Luyện Tập</h2><p className="mt-1 text-xs text-slate-500">Chọn kỹ năng bạn muốn cải thiện hôm nay</p></div><Link to="/app/tests/parts" className="learning-small-link">Tất cả bài luyện →</Link></div>
-        <div className="learning-practice-grid">{skillProgress.map((skill, index) => <article className="learning-panel" key={skill.name}><div className="flex items-center justify-between"><span className={`learning-stat-icon ${['bg-sky-50 text-sky-500', 'bg-violet-50 text-violet-500', 'bg-emerald-50 text-emerald-500', 'bg-amber-50 text-amber-500'][index]}`}><GraduationCap size={20} /></span><span className="learning-practice-tag">PRACTICE</span></div><h3 className="mt-4 font-extrabold text-navy">Kỹ năng {skill.name}</h3><p className="mt-3 text-2xl font-black text-navy">{skill.completedTests} <span className="text-xs font-medium text-slate-500">bài đã luyện</span></p><p className="mt-2 text-xs text-slate-500">Điểm trung bình: {skill.percent}%</p><div className="learning-meter"><span className={skill.color} style={{width: `${skill.percent}%`}} /></div><Link to={`/app/tests/parts?skill=${skill.name.toUpperCase()}`} className="btn-primary mt-4 flex h-9 w-full text-xs">Luyện tập ngay <ArrowRight size={14} /></Link></article>)}</div>
+        <div className="learning-practice-grid">{skillProgress.map((skill) => <article className="learning-panel" key={skill.name}><div className="flex items-center justify-between"><span className="learning-stat-icon bg-brand-50 text-brand-600"><GraduationCap size={20} /></span><span className="learning-practice-tag">PRACTICE</span></div><h3 className="mt-4 font-extrabold text-navy">Kỹ năng {skill.name}</h3><p className="mt-3 text-2xl font-black text-navy">{skill.completedTests} <span className="text-xs font-medium text-slate-500">bài đã luyện</span></p><p className="mt-2 text-xs text-slate-500">Điểm trung bình: {skill.percent}%</p><div className="learning-meter"><span className={skill.color} style={{width: `${skill.percent}%`}} /></div><Link to={`/app/tests/parts?skill=${skill.name.toUpperCase()}`} className="btn-primary mt-4 flex h-9 w-full text-xs">Luyện tập ngay <ArrowRight size={14} /></Link></article>)}</div>
       </section>
       <div className="learning-bottom-grid">
         <section className="learning-panel learning-radar-card">
@@ -693,10 +694,10 @@ function calculateLearningStreak(entries: ScoreEntry[]) {
 
 function buildSkillProgress(progress: Progress[], submissions: Submission[]) {
   const skills = [
-    { name: 'Listening', color: 'bg-sky-500' },
-    { name: 'Speaking', color: 'bg-violet-500' },
-    { name: 'Reading', color: 'bg-emerald-500' },
-    { name: 'Writing', color: 'bg-amber-500' }
+    { name: 'Listening', color: 'bg-brand-600' },
+    { name: 'Speaking', color: 'bg-brand-600' },
+    { name: 'Reading', color: 'bg-brand-600' },
+    { name: 'Writing', color: 'bg-brand-600' }
   ];
   return skills.map((skill) => {
     const progressItem = progress.find((item) => item.skillName.toLowerCase().includes(skill.name.toLowerCase()));
@@ -754,7 +755,7 @@ function HeroSection({ showNotifications = true }: { showNotifications?: boolean
       description: 'Biết nên luyện phần nào trước, tập trung sửa đúng lỗi và từng bước đạt mục tiêu Aptis của bạn.',
       action: 'Vào luyện ngay',
       href: '/app/tests/parts',
-      tone: 'from-[#fff4f4] via-white to-[#fff6d8]',
+      tone: 'from-[#F0F6FC] via-white to-[#E3F0FA]',
       visual: 'study'
     },
     {
@@ -763,7 +764,7 @@ function HeroSection({ showNotifications = true }: { showNotifications?: boolean
       description: 'Reading, Speaking và Writing được sắp xếp thành từng bước rõ ràng, dễ bắt đầu.',
       action: 'Xem lộ trình',
       href: '/app/tests/parts',
-      tone: 'from-[#fff4f4] via-white to-[#fff6d8]',
+      tone: 'from-[#F0F6FC] via-white to-[#E3F0FA]',
       visual: 'plan'
     },
     {
@@ -772,7 +773,7 @@ function HeroSection({ showNotifications = true }: { showNotifications?: boolean
       description: 'Nhận góp ý cho Speaking và Writing, theo dõi tiến độ để ưu tiên đúng kỹ năng còn yếu.',
       action: 'Luyện kỹ năng',
       href: '/app/tests/parts',
-      tone: 'from-[#f3fbff] via-white to-[#fff3d5]',
+      tone: 'from-[#E3F0FA] via-white to-[#F0F6FC]',
       visual: 'feedback'
     }
   ];
@@ -808,8 +809,9 @@ function HeroSection({ showNotifications = true }: { showNotifications?: boolean
   }, []);
 
   useEffect(() => {
-    if (sliderPaused) return;
+    if (sliderPaused || slides.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       setSlideDirection('next');
       setActiveSlide((current) => (current + 1) % slides.length);
     }, 6000);
@@ -847,28 +849,6 @@ function HeroSection({ showNotifications = true }: { showNotifications?: boolean
       onMouseEnter={() => setSliderPaused(true)}
       onMouseLeave={() => setSliderPaused(false)}
     >
-      {!hasBannerSlides && (
-        <div className="dashboard-halloween-decor" aria-hidden="true">
-          <span className="decor-web" />
-          <span className="decor-bat decor-bat-one">⌁</span>
-          <span className="decor-bat decor-bat-two">⌁</span>
-        </div>
-      )}
-      {hasBannerSlides && (
-        <div className="dashboard-banner-decor" aria-hidden="true">
-          <span className="banner-decor-web banner-decor-web-left">🕸️</span>
-          <span className="banner-decor-web banner-decor-web-right">🕸️</span>
-          <span className="banner-decor-character banner-decor-pumpkin">🎧🎃</span>
-          <span className="banner-decor-character banner-decor-ghost">👻📚</span>
-          <span className="banner-decor-bat banner-decor-bat-one">🦇</span>
-          <span className="banner-decor-bat banner-decor-bat-two">🦇</span>
-          <span className="banner-decor-candy banner-decor-candy-one">🍬</span>
-          <span className="banner-decor-candy banner-decor-candy-two">🍭</span>
-          <span className="banner-decor-spark banner-decor-spark-one">✨</span>
-          <span className="banner-decor-spark banner-decor-spark-two">✨</span>
-          <span className="banner-decor-spark banner-decor-spark-three">✨</span>
-        </div>
-      )}
       {showNotifications && <DashboardNotificationPanel />}
       <div className="dashboard-hero-frame relative mx-auto min-h-[430px] max-w-[1560px]">
         {hasBannerSlides ? (
@@ -954,7 +934,7 @@ function HeroSlideVisual({ visual, imageUrl, imageAlt }: { visual: string; image
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
           {['Ôn Reading', 'Ghi âm Speaking', 'Sửa Writing'].map((label, index) => (
-            <div className="border-l-4 border-brand-500 bg-[#fffaf0] p-4" key={label}>
+            <div className="border-l-4 border-brand-500 bg-sky-50 p-4" key={label}>
               <span className="text-xs font-black text-brand-600">0{index + 1}</span>
               <p className="mt-2 text-sm font-extrabold text-navy">{label}</p>
             </div>
@@ -970,7 +950,7 @@ function HeroSlideVisual({ visual, imageUrl, imageAlt }: { visual: string; image
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-lg bg-brand-50 text-brand-700"><Bot size={23} /></span><div><p className="font-extrabold text-navy">Chấm Speaking & Writing</p><p className="text-xs text-slate-500">Góp ý theo tiêu chí</p></div></div>
         <div className="mt-5 space-y-3">{[82, 68, 74].map((value, index) => <div key={value}><div className="mb-1 flex justify-between text-xs font-bold text-slate-600"><span>{['Từ vựng', 'Ngữ pháp', 'Mạch lạc'][index]}</span><span>{value}%</span></div><div className="h-2 bg-slate-100"><div className="h-full bg-brand-500" style={{ width: `${value}%` }} /></div></div>)}</div>
       </div>
-      <div className="flex flex-col justify-center rounded-lg bg-[#5f0b0f] p-5 text-white shadow-lift"><TrendingUp size={28} className="text-yellow-300" /><p className="mt-4 text-3xl font-black">+18%</p><p className="mt-1 text-sm font-semibold text-white/75">Tiến bộ tuần này</p></div>
+      <div className="flex flex-col justify-center rounded-lg bg-navy p-5 text-white shadow-lift"><TrendingUp size={28} className="text-[#AAD0F1]" /><p className="mt-4 text-3xl font-black">+18%</p><p className="mt-1 text-sm font-semibold text-white/75">Tiến bộ tuần này</p></div>
     </div>
   );
 }
@@ -1095,7 +1075,7 @@ function StatsBanner() {
     [null, 'Cập nhật nội dung']
   ];
   return (
-    <section aria-busy={loading} title={error ?? undefined} className="dashboard-stats-banner overflow-hidden rounded-[20px] bg-[linear-gradient(135deg,#a50f15_0%,#d71920_55%,#ffde00_100%)] px-4 py-12 text-white sm:px-6 lg:px-10">
+    <section aria-busy={loading} title={error ?? undefined} className="dashboard-stats-banner overflow-hidden rounded-[20px] bg-[linear-gradient(135deg,#0D2A4B_0%,#236AAD_68%,#66A3DF_100%)] px-4 py-12 text-white sm:px-6 lg:px-10">
       <div className="mx-auto grid max-w-[1280px] grid-cols-2 gap-4 text-center md:grid-cols-4 md:divide-x md:divide-white/20">
         {stats.map(([value, label]) => (
           <div className="flex flex-col justify-center p-3" key={label}>
@@ -1312,8 +1292,8 @@ function PartPracticeVisual() {
 
 function VisualShell({ children, tone = 'soft' }: { children: ReactNode; tone?: 'soft' | 'strong' }) {
   return (
-    <div className={`dashboard-visual-shell relative grid min-h-[320px] place-items-center overflow-hidden rounded-3xl border border-brand-200 p-6 shadow-soft ${tone === 'strong' ? 'bg-[linear-gradient(135deg,#fff0c2,#fff8f2)]' : 'bg-[linear-gradient(135deg,#fff7db,#ffffff)]'}`}>
-      <div className="absolute inset-0 opacity-[0.18] [background-image:radial-gradient(#d71920_1px,transparent_1px)] [background-size:24px_24px]" />
+    <div className={`dashboard-visual-shell relative grid min-h-[320px] place-items-center overflow-hidden rounded-3xl border border-brand-200 p-6 shadow-soft ${tone === 'strong' ? 'bg-[linear-gradient(135deg,#E3F0FA,#FFFFFF)]' : 'bg-[linear-gradient(135deg,#F0F6FC,#FFFFFF)]'}`}>
+      <div className="absolute inset-0 opacity-[0.18] [background-image:radial-gradient(#66A3DF_1px,transparent_1px)] [background-size:24px_24px]" />
       {children}
     </div>
   );
@@ -1321,7 +1301,7 @@ function VisualShell({ children, tone = 'soft' }: { children: ReactNode; tone?: 
 
 function WhyChooseSection() {
   return (
-    <section className="dashboard-why-section bg-[#fff0c2] px-4 py-14 sm:px-6 lg:px-10 lg:py-16">
+    <section className="dashboard-why-section bg-sky-50 px-4 py-14 sm:px-6 lg:px-10 lg:py-16">
       <div className="mx-auto max-w-[1280px]">
         <Reveal className="mb-12 text-center">
           <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-brand-700">Điểm mạnh của nền tảng</p>
@@ -1354,7 +1334,7 @@ function WhyChooseSection() {
 function HomeContactSection() {
   return (
     <section className="dashboard-contact-section bg-white px-4 py-14 sm:px-6 lg:px-10 lg:py-16">
-      <div className="mx-auto grid max-w-[1280px] gap-6 overflow-hidden rounded-[28px] border border-brand-100 bg-[linear-gradient(135deg,#ffffff_0%,#fff7db_58%,#fff8f2_100%)] p-5 shadow-soft md:grid-cols-[1.05fr_0.95fr] md:p-8 lg:p-10">
+      <div className="mx-auto grid max-w-[1280px] gap-6 overflow-hidden rounded-[28px] border border-brand-100 bg-[linear-gradient(135deg,#FFFFFF_0%,#F0F6FC_58%,#E3F0FA_100%)] p-5 shadow-soft md:grid-cols-[1.05fr_0.95fr] md:p-8 lg:p-10">
         <Reveal className="flex flex-col justify-center">
           <div className="mb-5 inline-flex w-fit items-center gap-2 rounded-full border border-brand-100 bg-white px-3 py-1.5 text-xs font-extrabold uppercase tracking-[0.18em] text-brand-700 shadow-soft">
             <MessageCircle size={15} />
@@ -1367,7 +1347,7 @@ function HomeContactSection() {
             Gửi tin nhắn cho admin qua Facebook hoặc Zalo, kèm email đăng ký và ảnh chụp màn hình để được kiểm tra nhanh.
           </p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <a href={facebookCommunityUrl} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#d71920] px-5 text-sm font-extrabold text-white shadow-soft transition hover:bg-[#a50f15]">
+            <a href={facebookCommunityUrl} target="_blank" rel="noreferrer" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#1877F2] px-5 text-sm font-extrabold text-white shadow-soft transition hover:bg-[#166FE5]">
               <ExternalLink size={18} />
               Liên hệ qua Facebook
             </a>
@@ -1480,7 +1460,7 @@ function CommunityInviteModal({ onClose, onHidePermanently }: { onClose: () => v
 
 function TestimonialsAndCta() {
   return (
-    <section className="dashboard-testimonials-section bg-[linear-gradient(180deg,#fff0c2_0%,#fff8f2_100%)] px-4 py-14 sm:px-6 lg:px-10 lg:py-16">
+    <section className="dashboard-testimonials-section bg-[linear-gradient(180deg,#F0F6FC_0%,#FFFFFF_100%)] px-4 py-14 sm:px-6 lg:px-10 lg:py-16">
       <div className="mx-auto max-w-[1280px]">
         <Reveal className="mb-12 text-center">
           <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-brand-700">Phản hồi từ học viên</p>
@@ -1613,7 +1593,7 @@ function LazySection({ children, minHeight }: { children: ReactNode; minHeight: 
 
 function SectionSkeleton({ minHeight }: { minHeight: number }) {
   return (
-    <div className="dashboard-skeleton bg-[#fff8f2] px-4" style={{ minHeight }} aria-hidden="true" />
+    <div className="dashboard-skeleton bg-sky-50 px-4" style={{ minHeight }} aria-hidden="true" />
   );
 }
 

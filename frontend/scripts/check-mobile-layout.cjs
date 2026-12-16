@@ -91,6 +91,37 @@ let ws;
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
     return result.result.value;
   };
+  if (process.argv.includes('--student-night')) {
+    pro = true;
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: "localStorage.setItem('aptis-theme','dark')" });
+    for (const [route, selector] of [['settings', '.settings-page'], ['writing-bank', '.writing-guide'], ['ai-practice', '.ai-practice-page']]) {
+      await send('Page.navigate', { url: 'http://127.0.0.1:5178/app/' + route });
+      for (let i = 0; i < 80; i++) {
+        if (await evaluate(`!!document.querySelector('.student-night ${selector}')`)) break;
+        await delay(100);
+      }
+      assert.ok(await evaluate(`!!document.querySelector('.student-night ${selector}')`), route);
+      for (const width of [320, 390, 430, 768, 1366]) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: width < 640 });
+        await delay(350);
+        const metrics = await evaluate(`(() => {
+          const main = document.querySelector('.student-shell > main');
+          const robot = document.querySelector('.floating-lingo-robot')?.getBoundingClientRect();
+          const nav = document.querySelector('.mobile-bottom-nav')?.getBoundingClientRect();
+          const input = document.querySelector('.settings-page input');
+          return { width: main.scrollWidth, overlap: !!(nav?.height && robot?.bottom > nav.top),
+            font: input && parseFloat(getComputedStyle(input).fontSize) };
+        })()`);
+        console.log(route, width, metrics);
+        assert.ok(metrics.width <= width + 1, 'No horizontal page overflow');
+        assert.equal(metrics.overlap, false);
+        if (width < 640 && route === 'settings') assert.ok(metrics.font >= 16);
+      }
+    }
+    assert.deepEqual(errors, []);
+    await send('Browser.close'); ws.close(); preview.kill();
+    return;
+  }
   if (guestOnly) {
     for (const width of [280,300,320,360,375,393,430,1366]) {
       await send('Emulation.setDeviceMetricsOverride', { width, height: 852, deviceScaleFactor: 1, mobile: width < 640 });

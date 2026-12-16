@@ -1,9 +1,67 @@
 /* Mobile presentation inspired by the supplied Stitch screens. */
 .mobile-bottom-nav { display: none; }
 
+.student-page-loading {
+  padding: 3rem 1rem;
+  text-align: center;
+  font-weight: 600;
+  color: var(--night-text, #163657);
+}
+
+.student-shell :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--night-focus, #236aad);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1279px) {
+  .student-shell > header .mobile-menu-panel {
+    max-height: calc(100dvh - 76px - var(--student-nav-height, 0px) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .student-shell .mobile-menu-panel > nav {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+  }
+  .student-shell .mobile-menu-panel > nav > div { grid-column: 1 / -1; }
+  .student-shell .mobile-menu-panel > nav > a {
+    min-height: 44px;
+    height: auto;
+    padding: 8px;
+    line-height: 1.3;
+    gap: 8px;
+  }
+  .student-shell .mobile-menu-panel svg { flex-shrink: 0; }
+}
+
+@media (max-width: 767px) {
+  .student-shell main :is(input:not([type=checkbox], [type=radio], [type=range]), textarea, select) {
+    font-size: 16px !important;
+    scroll-margin-block: 88px 120px;
+  }
+  .student-shell main :is(.btn-primary, .btn-secondary, .writing-bank-sidebar-toggle, .rapid-nav) {
+    min-height: 44px;
+  }
+  .student-shell :is(.writing-bank-layout, .writing-guide, .writing-guide section, .writing-guide article, .writing-bank-layout > main) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .student-shell .writing-bank-page { margin-inline: calc(-1 * var(--mobile-gutter, 24px)); }
+  .student-shell .writing-bank-layout > main { padding-inline: var(--mobile-gutter, 24px); }
+  .student-shell .writing-guide .overflow-x-auto { min-width: 0; overscroll-behavior-x: contain; }
+  .student-shell .writing-guide table { font-size: 13px; }
+  .student-shell .writing-answer-item p { overflow-wrap: anywhere; font-size: 15px; line-height: 1.6; }
+  .student-shell .settings-page .settings-email-field { min-height: 44px; }
+  .student-shell :is(.writing-bank-search, .settings-email-field) svg { flex-shrink: 0; }
+  .student-shell :is(.settings-page form, .ai-practice-page > section, .rapid-student > .card) {
+    padding: 16px;
+  }
+}
+
 html:root body .student-shell .practice-selection-hero {
   background: linear-gradient(135deg, #10243f, #193858) !important;
   color: #ffdda3 !important;
+}
+html:root body .student-shell .practice-selection-hero:not(.parts-design-page > *) {
   border: 1px solid #e7ba7033;
   border-radius: 20px;
   box-shadow: 0 8px 24px #10243f1a;
@@ -26,17 +84,19 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
     max-width: 100%;
     overflow-x: hidden;
     min-height: 100%;
-    background: #f8f9ff;
+    background: #F0F6FC;
     -webkit-text-size-adjust: 100%;
   }
 
   .student-shell {
+    --student-nav-height: 66px;
+    --mobile-gutter: 14px;
     --mobile-surface: #fff;
-    --mobile-background: #f8f9ff;
-    --mobile-text: #162033;
-    --mobile-muted: #705c5a;
-    --mobile-border: #dce3f3;
-    --mobile-red: #b90018;
+    --mobile-background: #F0F6FC;
+    --mobile-text: #0D2A4B;
+    --mobile-muted: #5F728B;
+    --mobile-border: #D6E5EE;
+    --mobile-red: #236AAD;
     background: var(--mobile-background);
     color: var(--mobile-text);
     font-family: Inter, ui-sans-serif, system-ui, sans-serif;
@@ -122,13 +182,12 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
   .student-shell > header .header-brand { min-width: 0; max-width: 100%; overflow: hidden; }
   .student-shell > header .header-brand .mobile-wordmark { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: clamp(16px, 5vw, 20px); }
   .student-shell > header .header-actions { min-width: 0; gap: 4px; }
-  .student-shell > header .header-actions > button { width: 34px; height: 36px; }
+  .student-shell > header .header-actions > button { width: 40px; height: 44px; }
   .student-shell > header .mobile-sign-in { padding: 8px 10px; font-size: 11px; line-height: 18px; white-space: nowrap; }
   .student-shell .mobile-wordmark { display: inline; max-width: min(38vw, 132px); font-size: 20px; color: var(--mobile-red); letter-spacing: 0; }
   .student-shell > header > div:first-child > a > span:first-child { display: none; }
-  .student-shell .mobile-menu-panel { max-height: calc(100dvh - 160px); overflow-y: auto; overscroll-behavior: contain; }
-  .student-shell > main { padding-top: 62px; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-  .student-shell > main > div { padding: 14px; width: 100%; max-width: 100%; }
+  .student-shell > main { padding-top: 62px; padding-bottom: calc(var(--student-nav-height) + 24px + env(safe-area-inset-bottom)); }
+  .student-shell > main > div { padding: 14px var(--mobile-gutter); width: 100%; max-width: 100%; }
   .student-shell .mobile-bottom-nav {
     position: fixed; inset: auto 0 0; z-index: 60;
     display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -140,10 +199,10 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
     backface-visibility: hidden;
     contain: paint;
   }
-  .mobile-bottom-nav a { min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 16px; color: var(--mobile-muted); font-size: 9px; font-weight: 650; white-space: nowrap; }
+  .mobile-bottom-nav a { min-height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; color: var(--mobile-muted); font-size: 10px; font-weight: 700; line-height: 1.15; text-align: center; }
   .mobile-bottom-nav a > span:first-child { display: grid; place-items: center; height: 22px; }
   .mobile-bottom-nav svg { width: 19px; height: 19px; }
-  .mobile-bottom-nav a.is-active { background: #ffdf00; color: #493d00; }
+  .mobile-bottom-nav a.is-active { background: #236AAD; color: #ffffff; }
   .student-shell h1, .student-shell h2, .student-shell h3 { letter-spacing: 0; overflow-wrap: anywhere; }
   .student-shell h1 { font-weight: 750; }
   .student-shell h2, .student-shell h3 { font-weight: 650; }
@@ -168,11 +227,11 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
   .student-shell .mobile-page-heading .grid { margin-top: 0; }
   .student-shell .mobile-page-heading .grid > div:last-child:not(:first-child) { border: 1px solid var(--mobile-border); border-radius: 16px; background: var(--mobile-surface); color: var(--mobile-text); padding: 16px; }
   .student-shell .btn-primary { background: var(--mobile-red); border-radius: 10px; box-shadow: none; }
-  .student-shell .btn-secondary { border-radius: 10px; border-color: #e9bfc1; box-shadow: none; }
+  .student-shell .btn-secondary { border-radius: 10px; border-color: #236AAD; box-shadow: none; }
 
   /* Mock selection: readable tabs and one full-width test per row. */
   .mobile-mock-page { background: var(--mobile-background); }
-  .mobile-mock-page .mock-selection-hero { padding: 16px 14px; background: #fff8f2; border-color: #e5c9c7; box-shadow: none; border-radius: 14px; }
+  .mobile-mock-page .mock-selection-hero { padding: 16px 14px; background: #F0F6FC; border-color: #D6E5EE; box-shadow: none; border-radius: 14px; }
   .mobile-mock-page .mock-selection-hero > div { gap: 18px; }
   .mobile-mock-page .mock-selection-hero p.rounded-full { padding: 0; background: transparent; font-size: 11px; font-weight: 550; }
   .mobile-mock-page .mock-selection-hero p.text-sm { font-size: 12px; line-height: 1.65; font-weight: 450; }
@@ -210,7 +269,7 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
   .mock-selection-card h2 { margin-top: 16px; font-size: 18px; line-height: 1.35; }
   .mock-selection-card > p { margin-top: 8px; min-height: 0; font-size: 13px; line-height: 1.7; }
   .mock-selection-card > .grid { margin-top: 18px; }
-  .mock-selection-card > .grid > div { padding: 12px; background: #fff8f2; border-radius: 10px; border: 1px solid #f1e8e5; }
+  .mock-selection-card > .grid > div { padding: 12px; background: #F0F6FC; border-radius: 10px; border: 1px solid #D6E5EE; }
   .mock-selection-card > .grid > .mock-info-box { background: #fff; border-color: #d8d3cf; box-shadow: 0 2px 8px rgb(17 24 39 / 6%); }
   .mock-selection-card .mock-info-label { color: #475569; }
   .mock-selection-card .mock-info-value { color: #111827; }
@@ -282,7 +341,7 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
   .mobile-tips-page > div > section p { font-size: 14px; line-height: 1.75; color: var(--mobile-muted); margin-top: 12px; }
   .mobile-tips-page > div > section a { min-height: 48px; font-size: 14px; padding: 12px; }
 
-  .student-shell .dashboard-page { margin: 0 auto; background: #fff8f2; }
+  .student-shell .dashboard-page { margin: 0 auto; background: #F0F6FC; }
   .student-shell > main,
   .student-shell > main > div,
   .student-shell .dashboard-page,
@@ -293,7 +352,7 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
   .dashboard-stats-banner p:not(:last-child) { font-size: 32px; line-height: 1.2; }
   .dashboard-stats-banner p:last-child { font-size: 10px; line-height: 1.5; letter-spacing: .1em; overflow-wrap: normal; }
   .student-shell .dashboard-page .dashboard-feature-section h2 { max-width: 100%; font-size: 22px; line-height: 1.35; }
-  .student-shell .dashboard-hero { min-height: 0; padding: 24px 14px 30px; background: #fff8f2; }
+  .student-shell .dashboard-hero { min-height: 0; padding: 24px 14px 30px; background: #F0F6FC; }
   .student-shell .dashboard-hero-media { padding: 0; }
   .student-shell .dashboard-zalo-contact { left: 14px; bottom: calc(90px + env(safe-area-inset-bottom)); }
   .dashboard-zalo-contact > button { width: 44px; height: 44px; }
@@ -326,7 +385,7 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
   .student-shell .dashboard-hero .btn-primary, .student-shell .dashboard-hero .btn-secondary { height: 48px; font-size: 14px; }
   .dashboard-hero-shape, .dashboard-hero-glow, .dashboard-annotation, .flag-fall { display: none; }
   .student-shell .dashboard-feature-section, .student-shell .dashboard-why-section, .student-shell .dashboard-contact-section, .student-shell .dashboard-testimonials-section { padding: 34px 14px; }
-  .student-shell .dashboard-why-section, .student-shell .dashboard-testimonials-section { background: #fff8f2; }
+  .student-shell .dashboard-why-section, .student-shell .dashboard-testimonials-section { background: #F0F6FC; }
   .student-shell .dashboard-page h2 { font-size: 24px; line-height: 1.25; }
   .student-shell .dashboard-page h3 { line-height: 1.4; }
   .student-shell .dashboard-cta-card { padding: 28px 20px; }
@@ -337,11 +396,12 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
   .student-shell .learning-support-button { bottom: calc(134px + env(safe-area-inset-bottom)); }
   .student-shell > header > div:first-child { padding: 0 10px; }
   .student-shell > main { padding-bottom: calc(142px + env(safe-area-inset-bottom)); }
-  .student-shell > main > div { padding-left: 10px; padding-right: 10px; }
+  .student-shell { --mobile-gutter: 10px; }
   .student-shell .dashboard-page { margin-left: auto; margin-right: auto; }
   .student-shell .mobile-wordmark { font-size: 18px; max-width: 34vw; }
   .mobile-mock-page .mock-skill-tabs { gap: 6px; }
   .mobile-mock-page .mock-skill-tabs button { padding: 0 6px; font-size: 11px; }
+  .student-shell { --student-nav-height: 106px; }
   .student-shell .mobile-bottom-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mobile-bottom-nav a { min-height: 44px; font-size: 9px; }
   .mobile-bottom-nav svg { width: 18px; height: 18px; }
@@ -349,10 +409,10 @@ html:root body .student-shell .practice-selection-hero::after { display: none !i
 }
 
 @media (max-width: 639px) {
-  html.dark .student-shell { --mobile-surface: #ffffff; --mobile-background: #fff8f2; --mobile-text: #3b0a0a; --mobile-muted: #64748b; --mobile-border: #fee2e2; --mobile-red: #d71920; }
+  html.dark .student-shell { --mobile-surface: #ffffff; --mobile-background: #F0F6FC; --mobile-text: #0D2A4B; --mobile-muted: #5F728B; --mobile-border: #D6E5EE; --mobile-red: #236AAD; }
   html.dark .student-shell .mobile-page-heading, html.dark .student-shell > header, html.dark .mobile-mock-page { background: var(--mobile-background); }
   html.dark .student-shell .mock-selection-hero, html.dark .student-shell .parts-skill-selector > button, html.dark .student-shell .mock-selection-card > .grid > div { background: var(--mobile-surface); border-color: var(--mobile-border); }
   html.dark .student-shell .parts-skill-selector > button[aria-pressed=true] { border-color: #93a9be; background: #ffffff; }
   html.dark .student-shell .dashboard-hero, html.dark .student-shell .dashboard-why-section, html.dark .student-shell .dashboard-testimonials-section { background: var(--mobile-background); }
-  html.dark .student-shell .btn-primary, html.dark .mock-selection-card > button, html.dark .mobile-mock-page .mock-skill-tabs button[aria-pressed=true] { background: #d71920; color: white; }
+  html.dark .student-shell .btn-primary, html.dark .mock-selection-card > button, html.dark .mobile-mock-page .mock-skill-tabs button[aria-pressed=true] { background: #236AAD; color: white; }
 }

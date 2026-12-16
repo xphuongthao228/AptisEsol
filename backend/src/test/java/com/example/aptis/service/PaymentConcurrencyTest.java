@@ -188,6 +188,20 @@ class PaymentConcurrencyTest {
     }
 
     @Test
+    void discountLimitOnlyCountsCreatedOrders() {
+        var code = discount("PERCENT", 20);
+        code.setUsageLimit(1);
+        discounts.save(code);
+        var email = user().getEmail();
+        var request = new PaymentDtos.CreateRenewalPaymentRequest("Test", "Week", 7, 32000, code.getCode());
+        assertEquals(32000, payments.quote(email, 7, code.getCode()).amount());
+        payments.createRenewalPayment(email, request);
+        assertThrows(IllegalArgumentException.class, () -> payments.createRenewalPayment(email, request));
+        assertThrows(IllegalArgumentException.class, () -> payments.quote(email, 7, code.getCode()));
+        assertEquals(1L, discounts.findByCode(code.getCode()).orElseThrow().getUsedCount());
+    }
+
+    @Test
     void discountedOrderUsesServerPriceForQrAndWebhook() throws Exception {
         var code = discount("PERCENT", 20);
         User user = user();

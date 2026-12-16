@@ -20,6 +20,7 @@ import {
   Moon,
   Palette,
   PenLine,
+  PlayCircle,
   Settings,
   Shield,
   Sun,
@@ -29,9 +30,11 @@ import {
   UserRound,
   UserPlus,
   X,
+  Zap,
   type LucideIcon
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { rapidKeysEnabled } from '../features';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api, publicApi, unwrap } from '../api/client';
 import { NotificationDialog } from '../components/NotificationDialog';
@@ -51,18 +54,20 @@ type LayoutLink = {
   end?: boolean;
 };
 
+const pricingLink: LayoutLink = { to: '/app/renewal', label: 'Bảng giá', icon: CalendarPlus };
+
 const studentLinks: LayoutLink[] = [
   { to: '/app/tests/parts', label: 'Luyện tập theo part', icon: BookOpen },
+  ...(rapidKeysEnabled ? [{ to: '/app/rapid-keys', label: 'Luyện Key cấp tốc', icon: Zap }] : []),
   { to: '/app/mock-tests', label: 'Thi thử', icon: FileCheck },
   { to: '/app/history', label: 'Lịch sử', icon: Clock3 },
-  { to: '/app/lessons', label: 'Mẹo thi', icon: Lightbulb },
-  { to: '/app/predictions', label: 'Đề Key Dự Đoán', icon: FileSearch },
-  { to: '/leaderboard', label: 'Bảng xếp hạng', icon: Trophy },
-  { to: '/app/renewal', label: 'Bảng giá', icon: CalendarPlus }
+  { to: '/app/lessons', label: 'Tài liệu', icon: Lightbulb },
+  { to: '/app/video-lessons', label: 'Bài giảng video', icon: PlayCircle },
+  { to: '/app/predictions', label: 'Đề Key Dự Đoán', icon: FileSearch }
 ];
 
 const studentMoreLinks: LayoutLink[] = [
-  { to: '/app/exam-strategy', label: 'Chiến thuật ôn thi', icon: GraduationCap },
+  { to: '/leaderboard', label: 'Bảng xếp hạng', icon: Trophy },
   { to: '/app/exam-services', label: 'Đăng ký thi & Tra điểm', icon: CalendarPlus },
   { to: '/app/vocabulary', label: 'Từ vựng', icon: BookOpen },
   { to: '/learning-materials', label: 'Tài liệu học tập', icon: BookOpen },
@@ -79,10 +84,12 @@ const adminLinks: LayoutLink[] = [
   { to: '/admin/users', label: 'Người dùng', icon: Users },
   { to: '/admin/content', label: 'Nội dung', icon: BookOpen },
   { to: '/admin/lessons', label: 'Bài học', icon: GraduationCap },
+  { to: '/admin/videos', label: 'Quản lý video', icon: PlayCircle },
   { to: '/admin/learning-materials', label: 'Tài liệu học tập', icon: BookOpen },
   { to: '/admin/mock-tests', label: 'Thi thử', icon: FileCheck },
   { to: '/admin/leaderboard', label: 'Bảng xếp hạng', icon: Trophy },
   { to: '/admin/predictions', label: 'Dự đoán đề', icon: FileSearch },
+  ...(rapidKeysEnabled ? [{ to: '/admin/rapid-keys', label: 'Quản lý Học Key cấp tốc', icon: Zap }] : []),
   { to: '/admin/revenue', label: 'Doanh thu', icon: DollarSign },
   { to: '/admin/discounts', label: 'Mã giảm giá', icon: DollarSign },
   { to: '/admin/notifications', label: 'Thông báo', icon: Bell }
@@ -136,11 +143,16 @@ export function AppLayout() {
   const allMainLinks = isAdmin ? adminLinks : studentLinks;
   const mainLinks = allMainLinks.slice(0, visibleNavCount);
   const moreLinks = [...allMainLinks.slice(visibleNavCount), ...(isAdmin ? adminMoreLinks : studentMoreLinks)];
-  const mobileLinks = isAdmin ? [...adminLinks, ...adminMoreLinks] : [...studentLinks, ...studentMoreLinks];
+  const mobileLinks = isAdmin ? [...adminLinks, ...adminMoreLinks] : [...studentLinks, pricingLink, ...studentMoreLinks];
   const hasActiveMoreLink = moreLinks.some((link) => (
     link.end ? location.pathname === link.to : location.pathname.startsWith(link.to)
   ));
   const isExamMode = !isAdmin && /^\/app\/tests\/\d+/.test(location.pathname);
+  const rapidParams = new URLSearchParams(location.search);
+  const rapidPosition = Number(rapidParams.get('luyen'));
+  const isRapidPractice = !isAdmin && /^\/app\/rapid-keys\/?$/.test(location.pathname)
+    && Number.isSafeInteger(rapidPosition) && rapidPosition > 0
+    || (!isAdmin && /^\/app\/rapid-keys\/\d+\/?$/.test(location.pathname));
   const mockScreen = new URLSearchParams(location.search).get('screen');
   const isMockTestMode = !isAdmin && location.pathname.startsWith('/app/mock-tests') && Boolean(mockScreen) && mockScreen !== 'select';
   const seo = getSeoByPath(location.pathname, Boolean(isAdmin));
@@ -154,6 +166,8 @@ export function AppLayout() {
     if (!nav || !content || !row || !brand || !actions) return;
     const update = () => {
       // Measure the actual rendered text, including browser zoom and loaded fonts.
+      setHeaderHeight(row.getBoundingClientRect().height);
+      if (!nav.getClientRects().length) return;
       const rowStyle = getComputedStyle(row);
       const gap = parseFloat(rowStyle.columnGap) || 0;
       const contentGap = parseFloat(getComputedStyle(content).columnGap) || 0;
@@ -168,7 +182,6 @@ export function AppLayout() {
         count += 1;
       }
       setVisibleNavCount(count);
-      setHeaderHeight(row.getBoundingClientRect().height);
     };
     const observer = new ResizeObserver(update);
     observer.observe(nav);
@@ -178,7 +191,7 @@ export function AppLayout() {
     observer.observe(actions);
     update();
     return () => observer.disconnect();
-  }, [isAdmin, isExamMode, isMockTestMode]);
+  }, [isAdmin, isExamMode, isMockTestMode, isRapidPractice]);
 
   useEffect(() => {
     if (!isAuthenticated || isAdmin) {
@@ -230,7 +243,7 @@ export function AppLayout() {
     const onStorage = (event: StorageEvent) => {
       if (event.key === STUDENT_SKIN_KEY) void syncSettings();
     };
-    void syncSettings();
+    const initial = window.setTimeout(syncSettings, 0);
     const timer = window.setInterval(syncSettings, 30_000);
     window.addEventListener('focus', syncSettings);
     window.addEventListener('storage', onStorage);
@@ -239,6 +252,7 @@ export function AppLayout() {
 
     return () => {
       mounted = false;
+      window.clearTimeout(initial);
       window.clearInterval(timer);
       window.removeEventListener('focus', syncSettings);
       window.removeEventListener('storage', onStorage);
@@ -320,9 +334,9 @@ export function AppLayout() {
       <SEO {...seo} />
       {!isAdmin && studentSkin === 'halloween' && <HalloweenDecor />}
 
-      <header className={`fixed inset-x-0 top-0 z-40 border-b border-brand-100 bg-white/92 shadow-[0_8px_28px_rgba(165,15,21,0.09)] backdrop-blur-xl transition-transform duration-300 ease-out ${navHidden ? '-translate-y-full' : 'translate-y-0'}`}>
+      {!isRapidPractice && <header className={`aptis-site-header fixed inset-x-0 top-0 z-40 border-b border-brand-700 bg-navy shadow-[0_8px_28px_rgba(13,42,75,0.18)] backdrop-blur-xl transition-transform duration-300 ease-out ${navHidden ? '-translate-y-full' : 'translate-y-0'}`}>
         <div ref={headerRowRef} className="mx-auto flex h-16 w-full items-center gap-2 px-4 sm:px-6 lg:px-6">
-          <Link ref={brandRef} to={isAdmin ? '/admin' : '/'} className="header-brand flex shrink-0 items-center gap-2 text-brand-700">
+          <Link ref={brandRef} to={isAdmin ? '/admin' : '/'} className="header-brand flex shrink-0 items-center gap-2 text-white">
             <span className="grid h-10 w-10 place-items-center rounded-xl border border-brand-100 bg-white shadow-soft">
               <img src="/brand/lingomaster-logo.svg" alt="Aptis Lingo" className="h-7 w-7 rounded-lg" />
             </span>
@@ -332,12 +346,16 @@ export function AppLayout() {
           <nav ref={desktopNavRef} className="relative hidden min-w-0 flex-1 items-center justify-center xl:flex" aria-label="Điều hướng chính">
             <div ref={desktopNavContentRef} aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0 flex w-max items-center gap-0.5">
               {allMainLinks.map((link) => <span key={link.to} className={`inline-flex h-10 shrink-0 items-center whitespace-nowrap px-2 text-[11px] 2xl:text-[12px] ${isAdmin ? 'font-extrabold' : 'font-black'}`}>{link.label}</span>)}
-              <span className="inline-flex h-10 shrink-0 items-center gap-1 whitespace-nowrap px-2 text-[11px] font-extrabold 2xl:text-[12px]">More<ChevronDown size={15} /></span>
+              <div className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] font-extrabold 2xl:text-[12px]">
+                {!isAdmin && <span className="px-2">{pricingLink.label}</span>}
+                <span className="inline-flex h-10 items-center gap-1 px-2">Tính năng<ChevronDown size={15} /></span>
+              </div>
             </div>
             <div className="flex w-max shrink-0 items-center gap-0.5">
             {mainLinks.map((link) => (
               <TopNavLink key={link.to} link={link} />
             ))}
+            {!isAdmin && <TopNavLink link={pricingLink} />}
             {moreLinks.length > 0 && (
               <div className="relative" ref={moreMenuRef}>
                 <button
@@ -350,11 +368,11 @@ export function AppLayout() {
                       ? 'bg-brand-50 text-brand-700 shadow-soft'
                       : 'text-navy hover:bg-brand-50 hover:text-brand-700'
                   }`}
-                  aria-label="Mở thêm chức năng"
+                  aria-label="Mở menu tính năng"
                   aria-expanded={moreMenuOpen}
                   aria-haspopup="menu"
                 >
-                  More
+                  Tính năng
                   <ChevronDown size={15} className={`transition-transform ${moreMenuOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {moreMenuOpen && (
@@ -386,7 +404,7 @@ export function AppLayout() {
             {!isAdmin && (
               <>
               {subscription?.active && <SubscriptionBadge subscription={subscription} />}
-              <Link to="/app/renewal" className="hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-r from-[#f59e0b] via-[#fbbf24] to-[#fde047] px-3.5 text-[11px] font-extrabold text-[#3b2400] shadow-[0_10px_24px_rgba(245,158,11,0.24)] transition hover:-translate-y-0.5 hover:shadow-lift md:inline-flex">
+              <Link to="/app/renewal" className="hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent-orange px-3.5 text-[11px] font-extrabold text-white shadow-[0_10px_24px_rgba(248,145,21,0.24)] transition hover:-translate-y-0.5 hover:shadow-lift md:inline-flex">
                 <Crown size={15} />
                 Nâng cấp
               </Link>
@@ -492,21 +510,25 @@ export function AppLayout() {
             </nav>
           </div>
         )}
-      </header>
+      </header>}
 
-      <main className="min-h-screen pb-20" style={{ paddingTop: headerHeight }}>
-        <div className={`mx-auto max-w-[1800px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10${!isAdmin && !['/', '/app', '/app/'].includes(location.pathname) ? ' student-page-content' : ''}`}>
-          <Outlet />
+      <main className={`min-h-screen ${isRapidPractice ? 'pb-4' : 'pb-20'}`} style={{ paddingTop: isRapidPractice ? 0 : headerHeight }}>
+        <div className={`mx-auto ${isRapidPractice
+          ? 'w-full bg-white'
+          : 'max-w-[1800px] px-4 py-6 sm:px-6 sm:py-8 lg:px-10'}${!isRapidPractice && !isAdmin && !['/', '/app', '/app/', '/app/video-lessons', '/app/video-lessons/'].includes(location.pathname) ? ' student-page-content' : ''}`}>
+          <Suspense fallback={<div className="student-page-loading" role="status">Đang tải trang...</div>}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
-      {!isAdmin && <FloatingRobot />}
-      {!isAdmin && <nav className="mobile-bottom-nav" aria-label="Điều hướng chính trên điện thoại">
+      {!isAdmin && !/^\/app\/rapid-keys(?:\/|$)/.test(location.pathname) && <FloatingRobot />}
+      {!isAdmin && !isRapidPractice && <nav className="mobile-bottom-nav" aria-label="Điều hướng chính trên điện thoại">
         {[
           { to: '/', label: 'Trang chủ', icon: LayoutDashboard, active: location.pathname === '/' },
           { to: '/app/tests/parts', label: 'Theo part', icon: BookOpen, active: location.pathname.startsWith('/app/tests') },
           { to: '/app/mock-tests', label: 'Thi thử', icon: FileCheck, active: location.pathname.startsWith('/app/mock-tests') },
           { to: '/app/renewal', label: 'Bảng giá', icon: CalendarPlus, active: location.pathname.startsWith('/app/renewal') },
-          { to: '/app/lessons', label: 'Mẹo thi', icon: Lightbulb, active: location.pathname.startsWith('/app/lessons') },
+          { to: '/app/lessons', label: 'Tài liệu', icon: Lightbulb, active: location.pathname.startsWith('/app/lessons') },
           { to: isAuthenticated ? '/app/settings' : '/login', label: 'Tài khoản', icon: UserRound, active: location.pathname === '/app/settings' }
         ].map(({ to, label, icon: Icon, active }) => <Link key={label} to={to} className={active ? 'is-active' : ''} aria-current={active ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)}><span><Icon size={21} /></span><span>{label}</span></Link>)}
       </nav>}
@@ -518,12 +540,6 @@ function HalloweenDecor() {
   return (
     <div className="halloween-global-decor" aria-hidden="true">
       <span className="halloween-global-moon" />
-      <span className="halloween-global-web halloween-global-web-left" />
-      <span className="halloween-global-web halloween-global-web-right" />
-      <span className="halloween-global-bat halloween-global-bat-one" />
-      <span className="halloween-global-bat halloween-global-bat-two" />
-      <span className="halloween-global-pumpkin halloween-global-pumpkin-one" />
-      <span className="halloween-global-pumpkin halloween-global-pumpkin-two" />
     </div>
   );
 }
@@ -795,6 +811,7 @@ function MobileNavLink({ link, onClick }: { link: LayoutLink; onClick: () => voi
       to={link.to}
       end={link.end}
       onClick={onClick}
+      title={link.label}
       className={({ isActive }) => `flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-extrabold transition ${isActive ? 'bg-brand-50 text-brand-700' : 'text-navy hover:bg-sky-100 hover:text-brand-700'}`}
     >
       <Icon size={18} />

@@ -19,7 +19,7 @@ class ListeningReviewServiceTest {
     private CoreDtos.QuestionResponse question(String script) {
         return new CoreDtos.QuestionResponse(1L, 1L, QuestionType.SINGLE_CHOICE,
                 "Choose an answer", "Listening", null, script, "Person 1: Option A",
-                1, 1, false, List.of(new CoreDtos.AnswerResponse(1L, "Option A", true, 1)));
+                1, 1, false, 0, false, List.of(new CoreDtos.AnswerResponse(1L, "Option A", true, 1)));
     }
 
     @Test

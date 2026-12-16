@@ -1,3 +1,4 @@
+import { Flames, fireLevel } from '../../components/FireLevel';
 import { clampScore50, aptisSkillBand, overallBandFromSkills, type AptisBand } from '../../utils/aptisScoring';
 import { CefrBarChart } from '../../components/CefrBarChart';
 import {
@@ -34,7 +35,6 @@ import {
   Settings,
   Shuffle,
   Sparkles,
-  Star,
   Volume2,
   VolumeX,
   X,
@@ -163,6 +163,7 @@ type MockCard = {
   ready: boolean;
   color: string;
   featured?: boolean;
+  fireLevel?: number;
 };
 
 type StoredAdminMockTest = {
@@ -175,6 +176,7 @@ type StoredAdminMockTest = {
   minutes?: string;
   status?: 'PUBLISHED' | 'DRAFT';
   featured?: boolean;
+  fireLevel?: number;
   updatedAt?: string;
 };
 
@@ -192,6 +194,7 @@ type ApiMockTest = {
   minutes?: string;
   status?: 'PUBLISHED' | 'DRAFT';
   featured?: boolean;
+  fireLevel?: number;
   updatedAt?: string;
 };
 
@@ -434,7 +437,7 @@ function loadPublishedAdminMockCards() {
           icon: meta.icon,
           ready: true,
           color: meta.color,
-          featured: Boolean(item.featured || hasFeaturedMarker(description))
+          fireLevel: item.fireLevel, featured: Boolean(item.featured || hasFeaturedMarker(description))
         };
       });
   } catch {
@@ -502,7 +505,7 @@ function apiMockTestToCard(item: ApiMockTest): MockCard | null {
     icon: meta.icon,
     ready: true,
     color: meta.color,
-    featured: Boolean(item.featured || hasFeaturedMarker(description))
+    fireLevel: item.fireLevel, featured: Boolean(item.featured || hasFeaturedMarker(description))
   };
 }
 
@@ -559,7 +562,7 @@ function apiExamTestToCard(item: Test): MockCard | null {
     icon: meta.icon,
     ready: questionCount > 0,
     color: meta.color,
-    featured: Boolean(item.featured)
+    fireLevel: item.fireLevel, featured: Boolean(item.featured)
   };
 }
 
@@ -621,6 +624,7 @@ function createFullExamCards(cards: MockCard[]) {
       icon: mockCardMeta.FULL.icon,
       ready: true,
       color: mockCardMeta.FULL.color,
+      fireLevel: Math.max(...group.map(fireLevel)),
       featured: group.some((card) => card.featured)
     }];
   });
@@ -664,6 +668,7 @@ function createFullImportedMockCards(cards: MockCard[]) {
       icon: mockCardMeta.FULL.icon,
       ready: true,
       color: mockCardMeta.FULL.color,
+      fireLevel: Math.max(...group.map(fireLevel)),
       featured: group.some((card) => card.featured)
     }];
   });
@@ -686,7 +691,7 @@ function createSkillCardsFromFullImportedCards(cards: MockCard[]) {
         questions: skill === 'SPEAKING' ? '4 phần' : skillCard.questions,
         icon: meta.icon,
         color: meta.color,
-        featured: card.featured
+        fireLevel: card.fireLevel, featured: card.featured
       }];
     });
   });
@@ -744,7 +749,7 @@ function writingExamCardsFromQuestion(card: MockCard, question: Question) {
         questions: '4',
         questionData,
         ready: true,
-        featured: Boolean(card.featured || question.featured)
+        fireLevel: Math.max(fireLevel(card), fireLevel(question)), featured: Boolean(card.featured || question.featured)
       };
     });
   } catch {
@@ -785,6 +790,7 @@ function mergeStoredFeatured(cards: MockCard[]) {
       return storedId === cardId
         || (item.skill === card.skill && item.title.trim().toLowerCase() === card.title.trim().toLowerCase());
     });
+    if (card.fireLevel != null) return card;
     return stored?.featured || storedFeaturedValue(card, featuredMap) ? { ...card, featured: true } : card;
   });
 }
@@ -820,32 +826,32 @@ function preferredMockCard(current: MockCard, next: MockCard) {
     const nextUpdatedAt = getMockCardUpdatedAt(next);
     if (currentUpdatedAt !== nextUpdatedAt) {
       return currentUpdatedAt > nextUpdatedAt
-        ? { ...next, ...current, featured: Boolean(current.featured || next.featured) }
-        : { ...current, ...next, featured: Boolean(current.featured || next.featured) };
+        ? { ...next, ...current, fireLevel: Math.max(fireLevel(current), fireLevel(next)), featured: Boolean(current.featured || next.featured) }
+        : { ...current, ...next, fireLevel: Math.max(fireLevel(current), fireLevel(next)), featured: Boolean(current.featured || next.featured) };
     }
   }
   if (currentIsApiUpload && !nextIsApiUpload) {
-    return { ...next, ...current, featured: Boolean(current.featured || next.featured) };
+    return { ...next, ...current, fireLevel: Math.max(fireLevel(current), fireLevel(next)), featured: Boolean(current.featured || next.featured) };
   }
   if (nextIsApiUpload && !currentIsApiUpload) {
-    return { ...current, ...next, featured: Boolean(current.featured || next.featured) };
+    return { ...current, ...next, fireLevel: Math.max(fireLevel(current), fireLevel(next)), featured: Boolean(current.featured || next.featured) };
   }
 
   const currentHasUploadedData = Boolean(current.questionData?.trim());
   const nextHasUploadedData = Boolean(next.questionData?.trim());
   if (nextHasUploadedData && !currentHasUploadedData) return { ...current, ...next };
   if (currentHasUploadedData && !nextHasUploadedData) {
-    return { ...next, ...current, featured: Boolean(current.featured || next.featured) };
+    return { ...next, ...current, fireLevel: Math.max(fireLevel(current), fireLevel(next)), featured: Boolean(current.featured || next.featured) };
   }
 
   const currentIsMockUpload = current.id.startsWith('api-') || current.id.startsWith('admin-');
   const nextIsMockUpload = next.id.startsWith('api-') || next.id.startsWith('admin-');
   if (nextIsMockUpload && !currentIsMockUpload) return { ...current, ...next };
   if (currentIsMockUpload && !nextIsMockUpload) {
-    return { ...next, ...current, featured: Boolean(current.featured || next.featured) };
+    return { ...next, ...current, fireLevel: Math.max(fireLevel(current), fireLevel(next)), featured: Boolean(current.featured || next.featured) };
   }
 
-  return { ...current, ...next, featured: Boolean(current.featured || next.featured) };
+  return { ...current, ...next, fireLevel: Math.max(fireLevel(current), fireLevel(next)), featured: Boolean(current.featured || next.featured) };
 }
 
 function getMockCardUpdatedAt(card: MockCard) {
@@ -5636,18 +5642,6 @@ function MockSelect({ selectedSkill, onSkillChange, onOpenSpeaking, onOpenReadin
   return (
     <section>
       <div className="mock-selection-hero mock-halloween-hero rounded-2xl border border-brand-100 p-7 text-white shadow-soft md:p-8">
-        <div className="halloween-scene mock-halloween-scene" aria-hidden="true">
-          <div className="halloween-moon" />
-          <div className="halloween-cloud halloween-cloud-one" />
-          <div className="halloween-cloud halloween-cloud-two" />
-          <div className="halloween-web halloween-web-right" />
-          <div className="halloween-bat halloween-bat-one" />
-          <div className="halloween-bat halloween-bat-two" />
-          <div className="halloween-pumpkin halloween-pumpkin-main" />
-          <div className="halloween-pumpkin halloween-pumpkin-small" />
-          <div className="halloween-ground" />
-          <div className="halloween-sparkles" />
-        </div>
         <div className="mock-selection-hero-content flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-4 py-2 text-sm font-extrabold text-brand-700">
@@ -5803,7 +5797,7 @@ function MockSkillCard({
         <div className="flex flex-wrap justify-end gap-2">
           {(
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-700">
-              <Star size={13} /> {mockPriorityLabels[mockCardPriority(card)]}
+              <Flames level={fireLevel(card)} /> {mockPriorityLabels[mockCardPriority(card)]}
             </span>
           )}
           {completed !== undefined && <span className={`rounded-full px-3 py-1 text-xs font-extrabold ${completed ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{completed ? 'Đã làm' : 'Chưa làm'}</span>}

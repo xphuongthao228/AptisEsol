@@ -1,8 +1,9 @@
+import { Flames, fireLevel } from '../../components/FireLevel';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Fragment, createContext, useContext } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import toast from 'react-hot-toast';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, CalendarPlus, CheckSquare, ChevronDown, Clock, Eraser, FileSearch, HelpCircle, Highlighter, Languages, LayoutDashboard, ListChecks, Loader2, LogOut, MessageCircle, Mic, RotateCcw, Search, Settings, Star, TrendingUp, Volume2 } from 'lucide-react';
+import { CirclePlay, RefreshCw, ChevronRight, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, CalendarPlus, CheckSquare, ChevronDown, Clock, Eraser, FileSearch, HelpCircle, Highlighter, Languages, LayoutDashboard, ListChecks, Loader2, LogOut, MessageCircle, Mic, RotateCcw, Search, Settings, TrendingUp, Volume2 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { api, unwrap } from '../../api/client';
 import { useApi } from '../../hooks/useApi';
@@ -298,6 +299,19 @@ type SpeakingPracticeHistory = {
   index: number;
 };
 
+const UNMARKED_GROUP = 4;
+const RETRY_GROUP = 5;
+
+function questionGroups(questions: Question[]) {
+  const groups: number[][] = [[], [], [], [], []];
+  questions.forEach((question, index) => {
+    groups[0].push(index);
+    const level = fireLevel(question);
+    groups[level || UNMARKED_GROUP].push(index);
+  });
+  return groups;
+}
+
 function PartPracticeRunner({ storageKey }: { storageKey: string }) {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
@@ -327,6 +341,20 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
   const { data: test } = useApi<Test>(() => unwrap(api.get(`/tests/${id}`)), [id]);
   const { data: questions, loading } = useApi<Question[]>(() => unwrap(api.get(`/questions?testId=${id}`)), [id]);
   const activeQuestion = questions?.[currentIndex];
+  // Keep original indices for saved progress, numbering and answer checks.
+  const [fireFilter, setFireFilter] = useState(0);
+  const [retry, setRetry] = useState<{ indices: number[]; draft: PartPracticeDraft } | null>(null);
+  const groups = useMemo(() => [...questionGroups(questions ?? []), retry?.indices ?? []], [questions, retry]);
+  const selectedLevel = groups[fireFilter].includes(currentIndex) ? fireFilter : 0;
+  const visibleIndices = groups[selectedLevel];
+  const position = visibleIndices.indexOf(currentIndex);
+  function selectLevel(level: number) {
+    const matches = groups[level];
+    if (!matches.length) return;
+    setFireFilter(level);
+    if (!matches.includes(currentIndex)) setCurrentIndex(matches[0]);
+  }
+  const filterProps = { groups, selectedLevel, selectLevel };
   const templateData = activeQuestion ? parseTemplate(activeQuestion.content) : null;
   const totalQuestions = questions?.length ?? 0;
   const fallbackTemplateData = activeQuestion
@@ -345,7 +373,12 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
   const listeningReview = useMemo(() => buildListeningExamReview(test, questions ?? [], answers), [test, questions, answers]);
   const fullReadingExam = useMemo(() => isExamSetMode && isFullReadingExam(test, questions ?? []), [isExamSetMode, test, questions]);
   const readingReview = useMemo(() => buildReadingExamReview(test, questions ?? [], answers), [test, questions, answers]);
-  const showClassicCheckButton = !fullReadingExam || currentIndex >= totalQuestions - 1;
+  const instantListening = test?.mode === 'PRACTICE' && !fullListeningExam
+    && /listening|nghe/i.test(test.skillName) && /(?:part|phần)\s*0?1(?!\d)/i.test(test.title)
+    && (!mergedTemplateData ? activeQuestion?.answers.some(answer => answer.correct)
+      : mergedTemplateData.template === 'LISTENING_AUDIO_MC' && mergedTemplateData.groups?.length === 1
+        && Boolean(mergedTemplateData.groups[0].correctAnswer));
+  const showClassicCheckButton = !instantListening && (!fullReadingExam || currentIndex >= totalQuestions - 1);
   const activeChecked = activeQuestion ? checkedAnswers[activeQuestion.id] : undefined;
   const sharedAudioUrl = useMemo(() => getSharedAudioUrl(questions ?? []), [questions]);
   const audioUrl = activeQuestion ? getQuestionAudioUrl(activeQuestion, mergedTemplateData, sharedAudioUrl) : '';
@@ -396,7 +429,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
             ? true
             : isSpeakingPart4Question
               ? speakingPart4Mode !== 'intro'
-          : currentIndex > 0;
+          : position > 0;
   const canGoNext = isWritingClubQuestion
     ? writingPartIndex < 3
     : isSpeakingPart1Question && speakingPart1Mode === 'practice'
@@ -409,7 +442,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
             ? speakingPart4Index < speakingPart4Total - 1
             : isSpeakingPart4Question
               ? false
-          : currentIndex < totalQuestions - 1;
+          : position >= 0 && position < visibleIndices.length - 1;
   const templateOwnsHeader = isSpeakingPart1Question || isSpeakingPart2Question || isSpeakingPart3Question || isSpeakingPart4Question;
   const returnTarget = getReturnTarget(location.state);
   const exitTarget = returnTarget ?? '/app/tests/parts';
@@ -457,7 +490,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
         navigate(-1);
       }
     }
-    setAnswers(current => ({ ...current, [activeQuestion.id]: value }));
+    chooseAnswer(value);
   }
 
   useEffect(() => {
@@ -522,24 +555,38 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
   useEffect(() => {
     if (pendingDraft || submitted.current || !questions?.length) return;
     try {
-      if (!Object.keys(answers).length && !Object.keys(checkedAnswers).length && currentIndex === 0) {
+      const savedAnswers = { ...answers };
+      const savedChecks = { ...checkedAnswers };
+      if (retry) for (const index of retry.indices) {
+        const id = questions[index].id;
+        if (!(id in answers) && !(id in checkedAnswers)) {
+          savedAnswers[id] = retry.draft.answers[id];
+          if (id in retry.draft.checkedAnswers) savedChecks[id] = retry.draft.checkedAnswers[id];
+        }
+      }
+      if (!Object.keys(savedAnswers).length && !Object.keys(savedChecks).length && currentIndex === 0) {
         localStorage.removeItem(storageKey);
       } else {
-        localStorage.setItem(storageKey, JSON.stringify({ answers, checkedAnswers, currentIndex, completedUnits }));
+        localStorage.setItem(storageKey, JSON.stringify({ answers: savedAnswers, checkedAnswers: savedChecks, currentIndex, completedUnits }));
       }
     } catch {
       toast.error('Không lưu được bài làm trên trình duyệt. Vui lòng kiểm tra bộ nhớ trình duyệt.', { id: 'part-draft-storage' });
     }
-  }, [answers, checkedAnswers, currentIndex, completedUnits, pendingDraft, questions, storageKey]);
+  }, [answers, checkedAnswers, currentIndex, completedUnits, pendingDraft, questions, storageKey, retry]);
 
-  function chooseDraft(continuePractice: boolean) {
+  function chooseDraft(continuePractice: boolean, wrong: number[] = []) {
     if (continuePractice && pendingDraft && questions?.length) {
       const questionIds = new Set(questions.map(question => String(question.id)));
+      if (wrong.length) {
+        setRetry({ indices: wrong, draft: pendingDraft });
+        setFireFilter(RETRY_GROUP);
+        wrong.forEach(index => questionIds.delete(String(questions[index].id)));
+      }
       setAnswers(Object.fromEntries(Object.entries(pendingDraft.answers).filter(([id]) => questionIds.has(id))));
       setCheckedAnswers(Object.fromEntries(Object.entries(pendingDraft.checkedAnswers).filter(([id]) => questionIds.has(id))));
-      setCurrentIndex(Math.min(pendingDraft.currentIndex, questions.length - 1));
+      setCurrentIndex(wrong[0] ?? Math.min(pendingDraft.currentIndex, questions.length - 1));
       resumedDraft.current = true;
-      setCompletedUnits(Array.isArray(pendingDraft.completedUnits) ? pendingDraft.completedUnits.filter(key => typeof key === 'string') : []);
+      setCompletedUnits(Array.isArray(pendingDraft.completedUnits) ? pendingDraft.completedUnits.filter(key => typeof key === 'string' && questionIds.has(key.split(':')[0])) : []);
     } else {
       try { localStorage.removeItem(storageKey); } catch { /* Keep the new attempt usable. */ }
       setAnswers({});
@@ -594,8 +641,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
       return;
     }
     if (isSpeakingPart4Question) return;
-    if (!totalQuestions || currentIndex >= totalQuestions - 1) return;
-    setCurrentIndex((index) => index + 1);
+    if (position >= 0 && position < visibleIndices.length - 1) setCurrentIndex(visibleIndices[position + 1]);
   }
 
   function goBack() {
@@ -635,8 +681,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
       });
       return;
     }
-    if (currentIndex === 0) return;
-    setCurrentIndex((index) => index - 1);
+    if (position > 0) setCurrentIndex(visibleIndices[position - 1]);
   }
 
   function setWritingPartIndex(nextPart: number) {
@@ -724,7 +769,17 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
     });
   }
 
+  function chooseAnswer(value: string) {
+    if (!activeQuestion) return;
+    setAnswers(current => ({ ...current, [activeQuestion.id]: value }));
+    if (instantListening) gradeCurrentQuestion(value);
+  }
+
   function checkCurrentQuestion() {
+    if (activeQuestion) gradeCurrentQuestion(answers[activeQuestion.id] ?? '');
+  }
+
+  function gradeCurrentQuestion(value: string) {
     if (!activeQuestion) return;
     if (isWritingClubQuestion) {
       if (canCheckCurrent) void checkWritingWithAi();
@@ -734,8 +789,8 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
       const candidates = fullReadingExam || (fullListeningExam && currentIndex >= totalQuestions - 1) ? questions ?? [] : [activeQuestion];
       candidates.forEach(question => {
         const data = getRenderableTemplateData(question, test, questions?.length ?? 0);
-        if (hasCompletePracticeAnswer(data, answers[question.id] ?? '')) {
-          void savePracticeCompletion(question.id).catch(() => toast.error('Chưa lưu được tiến độ lộ trình. Bấm Kiểm tra để thử lại.', { id: 'roadmap-save' }));
+        if (hasCompletePracticeAnswer(data, question.id === activeQuestion.id ? value : answers[question.id] ?? '')) {
+          void savePracticeCompletion(question.id).catch(() => toast.error(instantListening ? 'Chưa lưu được tiến độ. Hãy chọn lại đáp án.' : 'Chưa lưu được tiến độ lộ trình. Bấm Kiểm tra để thử lại.', { id: 'roadmap-save' }));
         }
       });
     }
@@ -765,7 +820,6 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
       return;
     }
 
-    const value = answers[activeQuestion.id] ?? '';
     const isListeningChoice = mergedTemplateData?.template === 'LISTENING_AUDIO_MC'
       || mergedTemplateData?.template === 'LISTENING_PEOPLE_MATCH'
       || mergedTemplateData?.template === 'LISTENING_OPINION_MATCH'
@@ -785,7 +839,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
     if (templateResult !== null) {
       setCheckedAnswers({ ...checkedAnswers, [activeQuestion.id]: templateResult });
       recordPartPracticeScore(activeQuestion, templateResult, null, value);
-      toast[templateResult ? 'success' : 'error'](templateResult ? 'Chính xác!' : 'Chưa đúng, xem lại các lựa chọn.');
+      if (!instantListening) toast[templateResult ? 'success' : 'error'](templateResult ? 'Chính xác!' : 'Chưa đúng, xem lại các lựa chọn.');
       return;
     }
 
@@ -799,7 +853,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
     const isCorrect = Boolean(selectedAnswer?.correct);
     setCheckedAnswers({ ...checkedAnswers, [activeQuestion.id]: isCorrect });
     recordPartPracticeScore(activeQuestion, isCorrect, selectedAnswer?.id ?? null, null);
-    toast[isCorrect ? 'success' : 'error'](isCorrect ? 'Chính xác!' : 'Chưa đúng, xem lại đáp án đúng.');
+    if (!instantListening) toast[isCorrect ? 'success' : 'error'](isCorrect ? 'Chính xác!' : 'Chưa đúng, xem lại đáp án đúng.');
   }
 
   async function checkWritingWithAi() {
@@ -915,17 +969,75 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
     );
   }
 
+
   if (pendingDraft && questions?.length) {
+    const total = questions.length;
+    const wrong: number[] = [];
+    let correct = 0;
+    let ungraded = 0;
+    questions.forEach((q, index) => {
+      const value = pendingDraft.answers[q.id] ?? '';
+      const data = parseTemplate(q.content)
+        ?? buildListeningPart2FallbackTemplate(q, test, total)
+        ?? buildListeningPart3FallbackTemplate(q, test, total)
+        ?? buildListeningPart4FallbackTemplate(q, test, total);
+      if (/^(WRITING|SPEAKING)_/.test(data?.template ?? '') || (!data && !q.answers.some(a => a.correct))) {
+        if (practiceUnitKeys(q).some(key => pendingDraft.completedUnits?.includes(key)) || (!data && value.trim())) ungraded++;
+        return;
+      }
+      if (!hasCompletePracticeAnswer(data, value)) return;
+      const result = data ? evaluateTemplateAnswer(data, value) : q.answers.find(a => String(a.id) === value)?.correct;
+      if (result === true) correct++;
+      else if (result === false) wrong.push(index);
+      else if (result === null) ungraded++;
+    });
+    const done = correct + wrong.length + ungraded;
+    const width = (count: number) => 100 * count / total + '%';
+    const title = repairMojibake(test?.title ?? 'Bài luyện').replace(
+      /^part\s*(\d+)\s*[_–-]\s*(listening|reading|writing|speaking|grammar)$/i,
+      (_, part, skill) => skill[0].toUpperCase() + skill.slice(1).toLowerCase() + ' – Part ' + part);
+    const stats = [
+      [total, 'Tổng số câu', 'text-brand-600'],
+      [correct, 'Đã đúng', 'text-green-600'],
+      [wrong.length, 'Đã sai', 'text-red-600'],
+      [total - done, 'Chưa làm', 'text-slate-500']
+    ] as const;
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
-        <section role="dialog" aria-modal="true" aria-labelledby="part-draft-title" aria-describedby="part-draft-description" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-          <h1 id="part-draft-title" className="text-xl font-extrabold text-navy">Bạn có bài luyện đang làm dở</h1>
-          <p id="part-draft-description" className="mt-3 text-sm leading-6 text-slate-600">Bạn muốn làm tiếp bài {repairMojibake(test?.title ?? 'luyện này')} hay làm lại từ đầu? Nếu làm lại, câu trả lời đã lưu của bài này sẽ được xóa.</p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <button autoFocus type="button" onClick={() => chooseDraft(true)} className="btn-primary flex-1">Làm tiếp</button>
-            <button type="button" onClick={() => chooseDraft(false)} className="btn-secondary flex-1">Làm lại từ đầu</button>
+      <main className="flex min-h-screen items-center justify-center bg-slate-100 px-3 py-5">
+        <section role="dialog" aria-modal="true" aria-labelledby="part-draft-title" aria-describedby="part-draft-description" className="w-full max-w-[588px] space-y-5 rounded-3xl bg-white p-4 text-slate-500 sm:p-6">
+          <h1 id="part-draft-title" className="text-2xl font-semibold text-navy">Tiếp tục luyện tập</h1>
+          <p id="part-draft-description">{title}</p>
+          <div className="grid grid-cols-4 gap-1.5">
+            {stats.map(([count, label, color]) => (
+              <div key={label} className="rounded-xl bg-slate-50 py-3 text-center text-[11px] sm:text-sm">
+                <strong className={'mb-3 block text-2xl font-semibold sm:text-3xl ' + color}>{count}</strong>
+                {label}
+              </div>
+            ))}
           </div>
-          <button type="button" onClick={() => navigate(exitTarget)} className="mt-4 text-sm font-semibold text-slate-500">Quay lại</button>
+          {ungraded > 0 && <p className="text-sm">Đã làm, chưa chấm đúng sai ({ungraded})</p>}
+          <div className="flex justify-between">Tiến độ luyện tập <strong className="text-brand-600">{Math.round(done * 1000 / total) / 10}%</strong></div>
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-200">
+            <span className="bg-green-500" style={{ width: width(correct) }} />
+            <span className="bg-red-400" style={{ width: width(wrong.length) }} />
+            <span className="bg-blue-400" style={{ width: width(ungraded) }} />
+          </div>
+          <button autoFocus type="button" onClick={() => chooseDraft(true)} className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl bg-brand-600 font-bold text-white hover:bg-brand-700 sm:text-lg">
+            <CirclePlay size={18} /> Tiếp tục làm bài
+          </button>
+          {!fullListeningExam && !fullReadingExam && (
+            <button type="button" disabled={!wrong.length} onClick={() => chooseDraft(true, wrong)} className="flex w-full items-center gap-3 rounded-2xl border border-red-200 bg-red-50/60 p-4 text-left text-red-600 enabled:hover:bg-red-100 disabled:opacity-50">
+              <RefreshCw size={19} />
+              <span className="flex-1 font-semibold sm:text-lg">Luyện lại câu sai ({wrong.length})
+                <span className="mt-1 block text-sm font-normal">Chỉ luyện những câu bạn chưa trả lời đúng</span>
+              </span>
+              <ChevronRight size={20} />
+            </button>
+          )}
+          <button type="button" onClick={() => chooseDraft(false)} className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl border border-slate-300 font-semibold text-brand-600 hover:bg-slate-50 sm:text-lg">
+            <RotateCcw size={17} /> Làm lại từ đầu ({total} câu)
+          </button>
+          <button type="button" onClick={() => navigate(exitTarget)} className="flex items-center gap-3 pt-1 hover:text-brand-600"><ArrowLeft size={16} /> Quay lại</button>
         </section>
       </main>
     );
@@ -959,7 +1071,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
           {!isExamSetMode && totalQuestions > 0 && (
             <div className="min-w-0 px-4 pt-2 sm:px-5">
               <QuestionNavigator
-                total={totalQuestions}
+                {...filterProps}
                 currentIndex={currentIndex}
                 answeredIds={answers}
                 checkedIds={checkedAnswers}
@@ -968,7 +1080,6 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
               />
             </div>
           )}
-          {activeQuestion?.featured && !templateOwnsHeader && <FeaturedQuestionCallout />}
           {activeQuestion && mergedTemplateData && (
             <AptisTemplateRenderer
               data={{ ...mergedTemplateData, audioUrl: getQuestionAudioUrl(activeQuestion, mergedTemplateData) }}
@@ -976,7 +1087,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
               trackProgress={test?.mode === 'PRACTICE'}
               currentNumber={currentIndex + 1}
               totalQuestions={totalQuestions}
-              featured={activeQuestion.featured}
+              featured={fireLevel(activeQuestion)}
               initialClubIndex={Number.isFinite(requestedClubIndex) ? requestedClubIndex : undefined}
               checked={activeChecked}
               value={answers[activeQuestion.id] ?? ''}
@@ -984,8 +1095,8 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
             />
           )}
           <RunnerBottomBar
-            currentIndex={currentIndex}
-            totalQuestions={totalQuestions}
+            currentIndex={position}
+            totalQuestions={visibleIndices.length}
             onBack={goBack}
             onReset={resetCurrentQuestion}
             onCheck={checkCurrentQuestion}
@@ -1015,7 +1126,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
   return (
     <div className={`min-h-screen bg-[#f4f7fb] text-navy practice-runner-light-mode ${isWritingClubQuestion ? 'practice-runner-writing-light' : ''}`}>
 
-      <main className="min-h-screen">
+      <main className={`min-h-screen ${instantListening ? 'lg:[zoom:0.9]' : ''}`}>
         <header className="sticky top-0 z-20 border-b border-brand-100 bg-white">
           <div className="flex h-10 items-center justify-between px-4 sm:px-5">
             <div className="flex items-center gap-4">
@@ -1042,7 +1153,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">Đọc hiểu</span>
-                  {activeQuestion?.featured && <FeaturedQuestionBadge />}
+                  {activeQuestion?.featured && <FeaturedQuestionBadge level={fireLevel(activeQuestion)} />}
                 </div>
                 <h1 className="mt-1 text-xl font-extrabold tracking-normal sm:text-2xl">Câu {currentIndex + 1} / {totalQuestions}</h1>
                 {topicTitle && (
@@ -1069,7 +1180,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
 
             {totalQuestions > 0 && !classicTemplate && !isWritingClubQuestion && !isSpeakingPart1Question && !isSpeakingPart2Question && !isSpeakingPart3Question && !isSpeakingPart4Question && (
               <QuestionNavigator
-                total={totalQuestions}
+                {...filterProps}
                 currentIndex={currentIndex}
                 answeredIds={answers}
                 checkedIds={checkedAnswers}
@@ -1088,7 +1199,6 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
 
             {loading && <div className="rounded-[18px] border border-brand-100 bg-white p-7">Đang tải câu hỏi...</div>}
 
-            {activeQuestion?.featured && !templateOwnsHeader && <FeaturedQuestionCallout />}
 
             {activeQuestion && mergedTemplateData && (
               <AptisTemplateRenderer
@@ -1097,7 +1207,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
                 trackProgress={test?.mode === 'PRACTICE'}
                 currentNumber={currentIndex + 1}
                 totalQuestions={totalQuestions}
-                featured={activeQuestion.featured}
+                featured={fireLevel(activeQuestion)}
                 initialClubIndex={Number.isFinite(requestedClubIndex) ? requestedClubIndex : undefined}
                 checked={activeChecked}
                 value={answers[activeQuestion.id] ?? ''}
@@ -1123,7 +1233,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <h2 className="text-base font-extrabold">{activeQuestion.answers.length ? 'Chọn đáp án đúng' : 'Trả lời tự luận'}</h2>
-                          {activeQuestion.featured && <FeaturedQuestionBadge />}
+                          {activeQuestion.featured && <FeaturedQuestionBadge level={fireLevel(activeQuestion)} />}
                         </div>
                         <HighlightableText
                           storageId={`question-${activeQuestion.id}-content`}
@@ -1138,7 +1248,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
                     <div className="space-y-2">
                       {activeQuestion.answers.map((answer, index) => (
                         <label className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border bg-white px-4 py-2 text-sm shadow-soft transition ${getAnswerClassName({ answer, selectedValue: answers[activeQuestion.id], checked: activeChecked })}`} key={answer.id}>
-                          <input className="h-4 w-4" type="radio" name={`q-${activeQuestion.id}`} value={answer.id} onChange={(e) => setAnswers({ ...answers, [activeQuestion.id]: e.target.value })} />
+                          <input className="h-4 w-4" type="radio" name={`q-${activeQuestion.id}`} value={answer.id} checked={answers[activeQuestion.id] === String(answer.id)} onChange={(e) => chooseAnswer(e.target.value)} />
                           <span className="flex-1">{repairMojibake(answer.content)}</span>
                           <AnswerStatusBadge answer={answer} selectedValue={answers[activeQuestion.id]} checked={activeChecked} />
                           <span className="grid h-7 w-7 place-items-center rounded-full border border-slate-300 text-xs text-slate-500">{index + 1}</span>
@@ -1158,7 +1268,7 @@ function PartPracticeRunner({ storageKey }: { storageKey: string }) {
             <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between">
               <button type="button" onClick={goBack} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-extrabold text-slate-700 outline-none focus:ring-2 focus:ring-slate-200 disabled:opacity-50 sm:h-9 sm:w-auto sm:border-transparent sm:bg-transparent sm:text-sm sm:font-semibold sm:justify-start" disabled={!canGoBack}><ArrowLeft size={18} />Quay lại</button>
               <button type="button" className="btn-secondary h-11 w-full px-3 text-xs outline-none focus:ring-2 focus:ring-brand-200 sm:h-9 sm:w-auto" onClick={resetCurrentQuestion}><RotateCcw size={16} />Làm lại</button>
-              <button type="button" onClick={checkCurrentQuestion} disabled={!canCheckCurrent} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-3 text-xs font-extrabold text-white outline-none focus:ring-2 focus:ring-green-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 sm:h-9 sm:w-auto sm:px-4"><CheckSquare size={16} />Kiểm tra</button>
+              {!instantListening && <button type="button" onClick={checkCurrentQuestion} disabled={!canCheckCurrent} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-3 text-xs font-extrabold text-white outline-none focus:ring-2 focus:ring-green-200 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 sm:h-9 sm:w-auto sm:px-4"><CheckSquare size={16} />Kiểm tra</button>}
               <button type="button" className="btn-primary h-11 w-full px-3 text-xs outline-none focus:ring-2 focus:ring-brand-200 disabled:opacity-50 sm:h-9 sm:w-auto sm:px-4" onClick={goNext} disabled={!canGoNext}>Kế tiếp <ArrowRight size={16} /></button>
             </div>
           </div>
@@ -1190,52 +1300,54 @@ function isActiveExamNav(to: string, pathname: string) {
   return pathname.startsWith(to);
 }
 
-function AppTopbar({ exitLabel, onExit }: { exitLabel: string; onExit: () => void }) {
+export function AppTopbar({ exitLabel, onExit, context }: { context?: string; exitLabel: string; onExit: () => void }) {
   return (
     <header className="sticky top-0 z-20 border-b border-brand-100 bg-white">
       <div className="flex h-12 items-center justify-between px-5 sm:px-6">
         <div className="flex items-center gap-6">
           <Link to="/" className="text-lg font-extrabold text-brand-600 transition hover:text-brand-700">LingoMaster</Link>
           <div className="hidden h-9 w-px bg-sky-200 sm:block" />
-          <div className="hidden items-center gap-2 font-bold text-brand-600 sm:flex"><Clock size={22} />Còn 12:45</div>
+          <div className="hidden items-center gap-2 font-bold text-brand-600 sm:flex">{context ?? <><Clock size={22} />Còn 12:45</>}</div>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={onExit} title={exitLabel} className="practice-topbar-exit inline-flex h-9 items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-extrabold text-red-700 shadow-soft shadow-red-100 transition hover:border-red-300 hover:bg-red-600 hover:text-white focus:outline-none focus:ring-4 focus:ring-red-100">
             <LogOut size={17} /><span className="practice-topbar-exit-label">Thoát</span>
           </button>
-          <div className="practice-topbar-search hidden h-9 w-full max-w-[280px] items-center gap-3 rounded-full bg-[#f0f3fd] px-4 text-sm text-slate-600 sm:flex">
+          {!context && <div className="practice-topbar-search hidden h-9 w-full max-w-[280px] items-center gap-3 rounded-full bg-[#f0f3fd] px-4 text-sm text-slate-600 sm:flex">
             <Search size={19} />
             <span className="hidden sm:inline">Tìm tài liệu...</span>
-          </div>
+          </div>}
         </div>
       </div>
     </header>
   );
 }
 
-function RunnerBottomBar({ currentIndex, totalQuestions, onBack, onReset, onCheck, onNext, showCheck = true }: {
+export function RunnerBottomBar({ currentIndex, totalQuestions, onBack, onReset, onCheck, onNext, showCheck = true, onFinish, busy }: {
+  onFinish?: () => void;
+  busy?: boolean;
   currentIndex: number;
   totalQuestions: number;
   onBack: () => void;
   onReset: () => void;
-  onCheck: () => void;
+  onCheck?: () => void;
   onNext: () => void;
   showCheck?: boolean;
 }) {
   return (
     <div className="practice-bottom-bar fixed bottom-0 left-0 right-0 z-30 border-t border-slate-300 bg-white/95 px-3 py-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur sm:px-5">
       <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between">
-        <button type="button" onClick={onBack} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-extrabold text-slate-700 outline-none focus:ring-2 focus:ring-slate-200 disabled:opacity-50 sm:h-9 sm:w-auto sm:border-transparent sm:bg-transparent sm:text-sm sm:font-semibold sm:justify-start" disabled={currentIndex === 0}>
+        <button type="button" onClick={onBack} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-extrabold text-slate-700 outline-none focus:ring-2 focus:ring-slate-200 disabled:opacity-50 sm:h-9 sm:w-auto sm:border-transparent sm:bg-transparent sm:text-sm sm:font-semibold sm:justify-start" disabled={busy || currentIndex === 0}>
           <ArrowLeft />Quay lại
         </button>
-        <button type="button" className="btn-secondary h-11 w-full px-3 text-xs outline-none focus:ring-2 focus:ring-brand-200 sm:h-9 sm:w-auto" onClick={onReset}>
+        <button type="button" className="btn-secondary h-11 w-full px-3 text-xs outline-none focus:ring-2 focus:ring-brand-200 sm:h-9 sm:w-auto" onClick={onReset} disabled={busy}>
           <RotateCcw size={16} />Làm lại</button>
-        {showCheck && (
-          <button type="button" onClick={onCheck} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-3 text-xs font-extrabold text-white outline-none focus:ring-2 focus:ring-green-200 sm:h-9 sm:w-auto sm:px-4">
+        {showCheck && onCheck && (
+          <button type="button" onClick={onCheck} disabled={busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-green-700 px-3 text-xs font-extrabold text-white outline-none focus:ring-2 focus:ring-green-200 sm:h-9 sm:w-auto sm:px-4">
             <CheckSquare size={16} />Kiểm tra</button>
         )}
-        <button type="button" className="btn-primary h-11 w-full px-3 text-xs outline-none focus:ring-2 focus:ring-brand-200 disabled:opacity-50 sm:h-9 sm:w-auto sm:px-4" onClick={onNext} disabled={currentIndex >= totalQuestions - 1}>
-          Kế tiếp <ArrowRight size={16} />
+        <button type="button" className="btn-primary h-11 w-full px-3 text-xs outline-none focus:ring-2 focus:ring-brand-200 disabled:opacity-50 sm:h-9 sm:w-auto sm:px-4" onClick={onFinish ?? onNext} disabled={busy || (!onFinish && currentIndex >= totalQuestions - 1)}>
+          {onFinish ? "Kết thúc" : "Kế tiếp"} <ArrowRight size={16} />
         </button>
       </div>
     </div>
@@ -1550,10 +1662,10 @@ function findAudioUrl(text: string) {
   return '';
 }
 
-function FeaturedQuestionBadge() {
+function FeaturedQuestionBadge({ level }: { level: number }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 px-3 py-1.5 text-xs font-black text-amber-800 shadow-soft ring-2 ring-amber-100">
-      <Star size={15} className="fill-amber-400 text-amber-500" />
+      <Flames level={level} />
       Câu nổi bật
     </span>
   );
@@ -1569,24 +1681,10 @@ function isFeaturedTemplateItem(item: Record<string, unknown>) {
   return false;
 }
 
-function FeaturedQuestionCallout() {
-  return (
-    <div className="mx-auto mb-3 max-w-[1180px] rounded-xl border-2 border-amber-300 bg-gradient-to-r from-amber-100 via-yellow-50 to-white px-4 py-3 text-amber-900 shadow-[0_10px_24px_rgba(245,158,11,0.18)]">
-      <div className="flex items-center gap-3">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400 text-white shadow-soft">
-          <Star size={22} className="fill-white" />
-        </div>
-        <div>
-          <p className="text-sm font-black uppercase tracking-wide">Câu nổi bật</p>
-          <p className="text-sm font-semibold text-amber-800">Admin đã đánh dấu câu này cần chú ý hơn.</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function QuestionNavigator({ total, currentIndex, answeredIds, checkedIds, questions, onSelect }: {
-  total: number;
+function QuestionNavigator({ groups, selectedLevel, selectLevel, currentIndex, answeredIds, checkedIds, questions, onSelect }: {
+  groups: number[][];
+  selectedLevel: number;
+  selectLevel: (level: number) => void;
   currentIndex: number;
   answeredIds: Record<number, string>;
   checkedIds: Record<number, boolean>;
@@ -1595,15 +1693,31 @@ function QuestionNavigator({ total, currentIndex, answeredIds, checkedIds, quest
 }) {
   return (
     <div className="question-navigator mb-2 min-w-0 rounded-lg border border-brand-100 bg-white px-3 py-1 shadow-soft">
-      <div className="mb-1 flex items-center justify-between gap-2">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-extrabold">Chọn câu hỏi</h2>
-          <p className="hidden text-xs text-slate-600 md:block">Bấm số câu để chuyển nhanh.</p>
+          <span className="text-xs font-bold text-brand-600">{currentIndex + 1}/{questions.length}</span>
         </div>
-        <span className="text-xs font-bold text-brand-600">{currentIndex + 1}/{total}</span>
+        <label className="flex items-center gap-2 py-1 text-xs font-semibold text-slate-700">
+          Bộ lọc
+          <select className="min-h-8 rounded-lg border border-brand-100 bg-white px-2 text-sm font-bold text-navy"
+            value={selectedLevel} onChange={event => selectLevel(Number(event.target.value))}>
+            <option value={0}>Tất cả ({groups[0].length})</option>
+            {!!groups[RETRY_GROUP]?.length && <option value={RETRY_GROUP}>Luyện câu sai ({groups[RETRY_GROUP].length})</option>}
+            <option value={UNMARKED_GROUP} disabled={!groups[UNMARKED_GROUP].length}>
+              Không đánh dấu ({groups[UNMARKED_GROUP].length})
+            </option>
+            {[1, 2, 3].map(level => (
+              <option key={level} value={level} disabled={!groups[level].length}>
+                {'🔥'.repeat(level)} ({groups[level].length})
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
-      <div className="flex gap-1 overflow-x-auto pb-1">
-        {questions.map((question, index) => {
+      <div className="flex gap-1 overflow-x-auto pb-1 pt-2">
+        {groups[selectedLevel].map(index => {
+          const question = questions[index];
           const active = index === currentIndex;
           const answered = Boolean(answeredIds[question.id]);
           const checked = checkedIds[question.id];
@@ -1615,7 +1729,7 @@ function QuestionNavigator({ total, currentIndex, answeredIds, checkedIds, quest
               onClick={() => onSelect(index)}
               title={featured ? 'Câu nổi bật' : undefined}
               aria-label={featured ? `Câu ${index + 1} nổi bật` : `Câu ${index + 1}`}
-              className={`relative grid ${featured ? 'h-7 min-w-7' : 'h-6 min-w-6'} place-items-center rounded-md border text-[10px] font-extrabold transition ${
+              className={`relative grid ${featured ? 'h-7 min-w-9' : 'h-6 min-w-6'} place-items-center rounded-md border text-[10px] font-extrabold transition ${
                 active
                   ? featured
                     ? 'border-amber-400 bg-brand-600 text-white shadow-soft ring-2 ring-amber-400 ring-offset-1'
@@ -1634,10 +1748,7 @@ function QuestionNavigator({ total, currentIndex, answeredIds, checkedIds, quest
               }`}
             >
               {featured && (
-                <Star
-                  size={12}
-                  className={`absolute -right-1.5 -top-1.5 rounded-full ${active ? 'fill-amber-300 text-amber-300' : 'fill-amber-500 text-amber-500'}`}
-                />
+                <span className="absolute -top-2 text-[9px] leading-none"><Flames level={fireLevel(question)} /></span>
               )}
               {index + 1}
             </button>
@@ -1942,11 +2053,12 @@ function mergeSameSpeakingTemplateData(data: TemplateData | null, questions: Que
         ...item,
         __sourceQuestionId: question.id,
         __sourceItemIndex: itemIndex,
+        fireLevel: itemIndex === 0 && question.featured ? fireLevel(question) : fireLevel(item),
         featured: Boolean(isFeaturedTemplateItem(item) || (question.featured && itemIndex === 0))
       }));
     }
     const singleQuestion = speakingSingleQuestionFromTemplate(itemData);
-    return singleQuestion ? [{ ...singleQuestion, __sourceQuestionId: question.id, __sourceItemIndex: 0, featured: Boolean(isFeaturedTemplateItem(singleQuestion) || question.featured) }] : [];
+    return singleQuestion ? [{ ...singleQuestion, __sourceQuestionId: question.id, __sourceItemIndex: 0, fireLevel: question.featured ? fireLevel(question) : fireLevel(singleQuestion), featured: Boolean(isFeaturedTemplateItem(singleQuestion) || question.featured) }] : [];
   });
 
   if (!mergedQuestions.length) return data;
@@ -2571,7 +2683,7 @@ function PracticeGrammarQuestion({ data, index, total, value, checked, onChange 
   const question: GrammarQuestionItem = {
     prompt: data.prompt,
     options: data.options ?? [],
-    answer: correct[0],
+    ...(data.template === 'GRAMMAR_CHOICE' ? { answer: correct[0] } : {}),
     ...(data.template === 'GRAMMAR_MATCH' ? { matchRows: rows.map((row: any, i: number) => ({ word: String(row.label ?? ''), answer: correct[i] ?? '' })) } : {}),
     ...(data.template === 'GRAMMAR_GAP_SELECT' ? { sentenceRows: rows.map((row: any, i: number) => ({ before: String(row.start ?? ''), after: String(row.end ?? ''), answer: correct[i] ?? '' })) } : {})
   };
@@ -3471,7 +3583,7 @@ function AptisTemplateContent({ data, questionId, currentNumber, totalQuestions,
   trackProgress?: boolean;
   currentNumber?: number;
   totalQuestions?: number;
-  featured?: boolean;
+  featured?: number;
   initialClubIndex?: number;
   checked?: boolean;
   value: string;
@@ -3561,7 +3673,7 @@ function AptisTemplateContent({ data, questionId, currentNumber, totalQuestions,
             <span className="text-brand-600">{'<'}</span>
             Question {data.questionNumber ?? currentNumber ?? 1} of {displayTotal ?? 30}
           </h1>
-          {featured && <div className="mt-2"><FeaturedQuestionBadge /></div>}
+          {!!featured && <div className="mt-2"><FeaturedQuestionBadge level={featured} /></div>}
           {data.instructions && <p className="mt-2 text-sm text-slate-700">{data.instructions}</p>}
         </div>
 
@@ -4654,12 +4766,12 @@ function SpeakingTopicFilter({ topic, availableTopics, visibleQuestions, setSele
         Chủ đề
         <select value={topic} onChange={(event) => setSelectedTopic(event.target.value)} className="max-w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal text-navy">
           <option value="">Tất cả chủ đề</option>
-          <option value={IMPORTANT_SPEAKING_TOPICS}>★ {part === 2 ? 'Các chủ đề quan trọng' : 'Câu có dấu sao'}</option>
+          <option value={IMPORTANT_SPEAKING_TOPICS}>🔥 {part === 2 ? 'Các chủ đề quan trọng' : 'Câu quan trọng'}</option>
           {availableTopics.map(([label]) => <option key={label} value={label}>{label}</option>)}
         </select>
       </label>
       {importantSelected && !visibleQuestions.length ? (
-        <p role="status" className="text-sm text-slate-600">Chưa có câu nào được đánh dấu sao.</p>
+        <p role="status" className="text-sm text-slate-600">Chưa có câu nào được đánh dấu quan trọng.</p>
       ) : total !== undefined && (
         <p role="status" className="text-sm font-semibold text-slate-600">
           {topic ? `Hiển thị ${visibleQuestions.length}/${total} câu hỏi.` : `Tổng hợp ${total} câu hỏi.`}
@@ -4726,7 +4838,7 @@ function SpeakingPart1Renderer({ data, saved, setAnswer, patchAnswers }: {
               <details key={`${item.question}-${itemIndex}`} className={`group rounded-xl border bg-white shadow-soft ${isFeaturedTemplateItem(item) ? 'border-amber-400 ring-4 ring-amber-100' : 'border-brand-100'}`}>
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-5 py-4 text-left text-lg font-normal text-navy hover:text-brand-600 [&::-webkit-details-marker]:hidden">
                   <div className="space-y-2">
-                    {isFeaturedTemplateItem(item) && <FeaturedQuestionBadge />}
+                    {isFeaturedTemplateItem(item) && <FeaturedQuestionBadge level={fireLevel(item) || 1} />}
                     <span className="block">Câu {itemIndex + 1}: {item.question}</span>
                   </div>
                   <ChevronDown aria-hidden="true" className="shrink-0 transition-transform group-open:rotate-180" size={18} />
@@ -4816,7 +4928,7 @@ function SpeakingPart1Renderer({ data, saved, setAnswer, patchAnswers }: {
         </div>
         <div className="mt-6 flex items-start justify-between gap-4">
           <div>
-            {currentFeatured && <div className="mb-2"><FeaturedQuestionBadge /></div>}
+            {currentFeatured && <div className="mb-2"><FeaturedQuestionBadge level={fireLevel(current) || 1} /></div>}
             <h2 className="text-xl font-extrabold text-navy">{current.question}</h2>
           </div>
           <SpeakingRecordButton compact durationSeconds={30} onRecordingComplete={setRecordedAudio} />
@@ -4925,7 +5037,7 @@ function SpeakingPart2Renderer({ data, saved, setAnswer, patchAnswers }: {
                   <div className="min-w-0">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
                       <p className="text-sm font-extrabold text-brand-600">Câu {itemIndex + 1}</p>
-                      {isFeaturedTemplateItem(item) && <FeaturedQuestionBadge />}
+                      {isFeaturedTemplateItem(item) && <FeaturedQuestionBadge level={fireLevel(item) || 1} />}
                     </div>
                     <div className="space-y-2 text-sm leading-6 text-slate-700">
                       <p><b>Q1:</b> {item.question1 ?? 'Describe the picture?'}</p>
@@ -5039,7 +5151,7 @@ function SpeakingPart2Renderer({ data, saved, setAnswer, patchAnswers }: {
           </div>
           <div className="mt-6 flex items-center justify-between gap-4">
             <div>
-              {currentFeatured && <div className="mb-2"><FeaturedQuestionBadge /></div>}
+              {currentFeatured && <div className="mb-2"><FeaturedQuestionBadge level={fireLevel(current) || 1} /></div>}
               <h2 className="text-xl font-bold">{prompt}</h2>
             </div>
             <SpeakingRecordButton compact onRecordingComplete={setRecordedAudio} />
@@ -5204,7 +5316,7 @@ function SpeakingPart3Renderer({ data, saved, setAnswer, patchAnswers }: {
                 >
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     <p className="text-sm font-extrabold text-brand-600">Câu {itemIndex + 1}</p>
-                    {isFeaturedTemplateItem(item) && <FeaturedQuestionBadge />}
+                    {isFeaturedTemplateItem(item) && <FeaturedQuestionBadge level={fireLevel(item) || 1} />}
                   </div>
                   <div className="mb-4 grid gap-3 sm:grid-cols-2">
                     <img className="h-32 w-full rounded-lg bg-sky-100 object-cover" src={image1} alt={`Speaking Part 3 question ${itemIndex + 1} image 1`} />
@@ -5311,7 +5423,7 @@ function SpeakingPart3Renderer({ data, saved, setAnswer, patchAnswers }: {
           </div>
           <div className="mt-6 flex items-center justify-between gap-4">
             <div>
-              {currentFeatured && <div className="mb-2"><FeaturedQuestionBadge /></div>}
+              {currentFeatured && <div className="mb-2"><FeaturedQuestionBadge level={fireLevel(current) || 1} /></div>}
               <h2 className="text-xl font-bold">{prompt}</h2>
             </div>
             <SpeakingRecordButton compact onRecordingComplete={setRecordedAudio} />
@@ -5457,7 +5569,7 @@ function SpeakingPart4Renderer({ data, saved, setAnswer, patchAnswers }: {
           <div className="p-7">
             <div className="flex items-center justify-between gap-4">
               <div>
-                {currentFeatured && <div className="mb-2"><FeaturedQuestionBadge /></div>}
+                {currentFeatured && <div className="mb-2"><FeaturedQuestionBadge level={fireLevel(current) || 1} /></div>}
                 <h2 className="text-xl font-bold">{current.question ?? 'Speaking Part 4 question'}</h2>
               </div>
               <SpeakingRecordButton compact durationSeconds={120} onRecordingComplete={setRecordedAudio} />
@@ -5516,7 +5628,7 @@ function SpeakingPart4Renderer({ data, saved, setAnswer, patchAnswers }: {
                       <td className="border-r border-brand-100 px-3 py-3 font-bold text-slate-700">{index + 1}</td>
                       <td className="border-r border-brand-100 px-3 py-3">
                         <span>{question.question}</span>
-                        {isFeaturedTemplateItem(question) && <span className="mt-2 block"><FeaturedQuestionBadge /></span>}
+                        {isFeaturedTemplateItem(question) && <span className="mt-2 block"><FeaturedQuestionBadge level={fireLevel(question) || 1} /></span>}
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex flex-wrap justify-center gap-2">
@@ -5860,7 +5972,7 @@ function WritingClubCollectionRenderer({ data, saved, initialClubIndex, setAnswe
   );
 }
 
-function AptisPaper({ children, narrow, classic, compact }: { children: ReactNode; narrow?: boolean; classic?: boolean; compact?: boolean }) {
+export function AptisPaper({ children, narrow, classic, compact }: { children: ReactNode; narrow?: boolean; classic?: boolean; compact?: boolean }) {
   if (classic) {
     return (
       <div className="bg-white px-3 pb-36 pt-3 text-navy sm:border-t-2 sm:border-red-600 sm:px-6 sm:pb-24 sm:pt-0">
@@ -5873,13 +5985,13 @@ function AptisPaper({ children, narrow, classic, compact }: { children: ReactNod
   return <div className={`mx-auto bg-white text-navy ${compact ? 'px-3 py-3 sm:px-5' : 'px-3 py-5 sm:px-6 sm:py-6'} ${narrow ? 'max-w-[1080px]' : 'max-w-[1120px]'}`}>{children}</div>;
 }
 
-function QuestionCounter({ current, total, featured }: { current?: number; total?: number; featured?: boolean }) {
+export function QuestionCounter({ current, total, featured }: { current?: number; total?: number; featured?: number }) {
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-4">
       <h1 className="flex flex-wrap items-center gap-2 text-[22px] font-extrabold leading-tight sm:text-xl">
         Question <span className="inline-flex min-w-9 justify-center border-b border-slate-900 px-1">{current ?? 1}</span> of {total ?? 1}
       </h1>
-      {featured && <FeaturedQuestionBadge />}
+      {!!featured && <FeaturedQuestionBadge level={featured} />}
     </div>
   );
 }
@@ -5888,7 +6000,7 @@ function InlineNumber({ value = 1 }: { value?: number }) {
   return <span className="inline-flex h-9 min-w-16 items-center justify-center rounded border border-slate-300 bg-white px-4 text-base font-bold">{value}</span>;
 }
 
-function AudioBar({ audioUrl, label = 'Bài nghe' }: { audioUrl?: string; label?: string }) {
+export function AudioBar({ audioUrl, label = 'Bài nghe' }: { audioUrl?: string; label?: string }) {
   const normalizedAudioUrl = normalizeAudioUrl(audioUrl);
 
   return (

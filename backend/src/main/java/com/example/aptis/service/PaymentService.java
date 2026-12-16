@@ -65,7 +65,10 @@ public class PaymentService {
     @Transactional
     public PaymentDtos.PaymentResponse createRenewalPayment(String email,
             PaymentDtos.CreateRenewalPaymentRequest request) {
-        var quote = quote(email, request.days(), request.discountCode());
+        String code = DiscountService.normalize(request.discountCode());
+        var quote = code.isEmpty() || code.startsWith("REF")
+                ? quote(email, request.days(), code)
+                : discountService.reserve(request.days(), code);
         int expectedAmount = quote.amount();
         if (!Integer.valueOf(expectedAmount).equals(request.amount())) {
             throw new IllegalArgumentException("Renewal price has changed. Please reload the page.");
@@ -170,6 +173,7 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public boolean canAccessQuestion(String email, Long questionId) {
         return questions.findById(questionId)
+                .filter(question -> !question.isDraft())
                 .map(Question::getTest)
                 .map(test -> test.getId())
                 .map(testId -> canAccessTest(email, testId))

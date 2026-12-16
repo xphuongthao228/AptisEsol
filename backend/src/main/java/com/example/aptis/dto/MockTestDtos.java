@@ -12,11 +12,11 @@ import java.time.LocalDateTime;
 public class MockTestDtos {
     public record MockTestRequest(String externalId, @NotBlank String skill, @NotBlank String title,
             String description, String questions, String questionData, String minutes, TestStatus status,
-            Boolean featured) {
+            Boolean featured, Integer fireLevel) {
     }
 
     public record MockTestResponse(Long id, String externalId, String skill, String title, String description,
-            String questions, String questionData, String minutes, TestStatus status, Boolean featured,
+            String questions, String questionData, String minutes, TestStatus status, Boolean featured, Integer fireLevel,
             LocalDateTime updatedAt, boolean accessible, Integer accessOrder, String priority) {
     }
 
