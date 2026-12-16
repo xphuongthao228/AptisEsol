@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { api, unwrap } from '../../api/client';
 import type { LessonResourceType, SkillType } from '../../types';
+import { ListeningTipsEditor } from './ListeningTipsEditor';
 
 type LessonStatus = 'PUBLISHED' | 'DRAFT' | 'ARCHIVED';
 
@@ -190,6 +191,7 @@ export function AdminLessons() {
         <p className="mt-2 text-slate-600">Tạo và cập nhật nội dung bài học cho học viên.</p>
       </section>
 
+      <ListeningTipsEditor />
       <section className="grid gap-6 xl:grid-cols-[460px_1fr]">
         <div className="card p-6">
           <div className="mb-5 flex items-center gap-3">

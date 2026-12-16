@@ -304,6 +304,26 @@ class StartupHealthTest {
         }
     }
 
+    @Test
+    @Transactional
+    void listeningTipsArePublicAndOnlyAdminsCanPublish() throws Exception {
+        String path = "/api/lessons/listening-q15";
+        String body = """
+                {"topics":[{"topic":"Politics","subtitle":"Chính trị","variants":[
+                {"speaker":"Nam","key":"B - M - W - B","note":"Mẹo nhớ"}]}]}
+                """;
+        String admin = authorization(RoleName.ADMIN);
+        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.data.topics").isEmpty());
+        mvc.perform(put(path).header("Authorization", authorization(RoleName.STUDENT))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
+        mvc.perform(put(path).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content(body.replace("B - M - W - B", "ABC"))).andExpect(status().isBadRequest());
+        mvc.perform(put(path).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andExpect(status().isOk());
+        mvc.perform(get(path)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.topics[0].variants[0].note").value("Mẹo nhớ"));
+    }
+
     private String authorization(RoleName role) {
         User user = new User();
         user.setEmail("rapid-key-" + role.name() + "@example.test");

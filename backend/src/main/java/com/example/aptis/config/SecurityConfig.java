@@ -137,6 +137,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/skills",
                                 "/api/lessons",
+                                "/api/lessons/listening-q15",
                                 "/api/predictions")
                         .permitAll()
                         .anyRequest().authenticated())
