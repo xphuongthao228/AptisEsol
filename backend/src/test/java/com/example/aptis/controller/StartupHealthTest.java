@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:startup;MODE=MySQL;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
@@ -35,6 +35,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 class StartupHealthTest {
+    @Test
+    void healthListenerAcceptsContainerTraffic(
+            @Autowired org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext context) {
+        var server = (org.springframework.boot.web.embedded.tomcat.TomcatWebServer) context.getWebServer();
+        var protocol = (org.apache.coyote.AbstractProtocol<?>) server.getTomcat().getConnector().getProtocolHandler();
+        org.junit.jupiter.api.Assertions.assertEquals("0.0.0.0", protocol.getAddress().getHostAddress());
+        var client = new org.springframework.web.client.RestTemplate();
+        var response = client.getForObject("http://127.0.0.1:" + server.getPort() + "/health", java.util.Map.class);
+        org.junit.jupiter.api.Assertions.assertEquals("UP", response.get("status"));
+    }
+
     @Autowired MockMvc mvc;
     @Autowired PredictionRepository predictions;
     @Autowired RoleRepository roles;
