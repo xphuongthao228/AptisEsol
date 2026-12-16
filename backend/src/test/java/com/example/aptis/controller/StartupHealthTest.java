@@ -314,6 +314,8 @@ class StartupHealthTest {
                 """;
         String admin = authorization(RoleName.ADMIN);
         mvc.perform(get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.data.topics").isEmpty());
+        mvc.perform(get(path).header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.topics").isEmpty());
         mvc.perform(put(path).header("Authorization", authorization(RoleName.STUDENT))
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isForbidden());
         mvc.perform(put(path).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)

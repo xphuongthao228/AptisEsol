@@ -3,8 +3,10 @@ WORKDIR /build
 COPY pom.xml ./
 COPY src ./src
 RUN mvn -B clean package -DskipTests
-# Fail the deployment if the discount API is missing from the packaged application.
-RUN jar tf target/aptis-esol-0.0.1-SNAPSHOT.jar | grep -q 'BOOT-INF/classes/com/example/aptis/controller/DiscountController.class'
+# Verify both admin APIs are present in the packaged application.
+RUN jar tf target/aptis-esol-0.0.1-SNAPSHOT.jar > /tmp/classes.txt \
+    && grep -Fx 'BOOT-INF/classes/com/example/aptis/controller/DiscountController.class' /tmp/classes.txt \
+    && grep -Fx 'BOOT-INF/classes/com/example/aptis/controller/ListeningTipsController.class' /tmp/classes.txt
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app

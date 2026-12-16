@@ -1,4 +1,4 @@
-import { publicApi, unwrap } from '../api/client';
+import { api, publicApi, unwrap } from '../api/client';
 
 export type ListeningQ15Variant = {
   speaker?: 'Nam' | 'Nữ';
@@ -151,7 +151,11 @@ export const listeningQ15Topics: ListeningQ15Topic[] = [
 
 export const listeningTipsPath = '/lessons/listening-q15';
 
-export async function loadListeningTips() {
-  const result = await unwrap<{topics: ListeningQ15Topic[]}>(publicApi.get(listeningTipsPath, { withCredentials: false }));
+export async function loadListeningTips(asAdmin = false) {
+  const request = asAdmin
+    ? api.get(listeningTipsPath)
+    : publicApi.get(listeningTipsPath, { withCredentials: false });
+  const result = await unwrap<{topics: ListeningQ15Topic[]}>(request);
+  if (!Array.isArray(result?.topics)) throw new Error('Dữ liệu bảng Listening không hợp lệ.');
   return result.topics.length ? result.topics : listeningQ15Topics;
 }

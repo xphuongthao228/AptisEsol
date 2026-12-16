@@ -18,7 +18,7 @@ const emptyVariant = (speaker?: ListeningQ15Variant['speaker']): ListeningQ15Var
 const normalizeKey = (key: string) => key.toUpperCase().replace(/[\s-]/g, '').split('').join(' - ');
 
 function Editor() {
-  const { data, loading, error, reload, setData } = useApi(loadListeningTips);
+  const { data, loading, error, reload, setData } = useApi(() => loadListeningTips(true));
   const [index, select] = useState(0);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -26,7 +26,7 @@ function Editor() {
   if (loading) return <p className="mt-4">Đang tải…</p>;
   if (!data || error) return (
     <div role="alert" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-      <p>Không tải được bảng Listening. Kiểm tra kết nối và phiên bản backend trước khi sửa bảng.</p>
+      <p>Không tải được bảng Listening. {error}</p>
       <button type="button" className="mt-2 font-bold underline" onClick={reload}>Tải lại bảng</button>
     </div>
   );
