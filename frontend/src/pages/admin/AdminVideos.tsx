@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { api, unwrap } from '../../api/client';
@@ -10,7 +10,7 @@ export default function AdminVideos() {
   const [busy, setBusy] = useState(false);
   const videos = (data ?? []).filter(v => v.resourceType === 'VIDEO' && v.status === 'PUBLISHED');
 
-  async function save(request: () => Promise<unknown>, message: string) {
+  async function save(request: () => Promise<unknown>, message: string, failure = 'Không lưu được video. Vui lòng thử lại.') {
     if (busy) return;
     setBusy(true);
     try {
@@ -18,10 +18,15 @@ export default function AdminVideos() {
       toast.success(message);
       reload();
     } catch {
-      toast.error('Không lưu được video. Vui lòng thử lại.');
+      toast.error(failure);
     } finally {
       setBusy(false);
     }
+  }
+
+  function removeVideo(video: Lesson, position: number) {
+    if (!window.confirm(`Xóa video số ${position} “${video.title}” (${video.skill}) khỏi danh sách bài giảng?\nVideo tại đường dẫn gốc vẫn được giữ nguyên.`)) return;
+    void save(() => api.delete('/lessons/' + video.id), 'Đã xóa video', 'Không xóa được video. Vui lòng thử lại.');
   }
 
   function move(id: number, position: number) {
@@ -86,6 +91,10 @@ export default function AdminVideos() {
                 aria-label={'Đưa lên ' + v.title} onClick={() => move(v.id, i)}><ArrowUp size={18} /></button>
               <button className="rounded-lg p-2 hover:bg-slate-100 disabled:opacity-30" disabled={i === videos.length - 1}
                 aria-label={'Đưa xuống ' + v.title} onClick={() => move(v.id, i + 2)}><ArrowDown size={18} /></button>
+              <button type="button" className="flex items-center gap-1 rounded-lg p-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+                aria-label={`Xóa video ${i + 1} – ${v.title}`} title="Xóa video" onClick={() => removeVideo(v, i + 1)}>
+                <Trash2 size={17} /><span className="hidden sm:inline">Xóa</span>
+              </button>
             </div>
           </li>)}
         </ol>

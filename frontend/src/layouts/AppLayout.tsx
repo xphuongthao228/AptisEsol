@@ -139,6 +139,16 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthenticated = Boolean(user);
+  const proExpiry = user?.proExpiresAt ? Date.parse(user.proExpiresAt) : 0;
+  const [now, setNow] = useState(() => Date.now());
+  const proDays = proExpiry > now ? Math.ceil((proExpiry - now) / 86400000) : 0;
+  useEffect(() => {
+    if (!proExpiry) return;
+    const refresh = () => setNow(Date.now());
+    refresh();
+    const timer = window.setInterval(refresh, 60000);
+    return () => window.clearInterval(timer);
+  }, [proExpiry]);
   const isAdmin = userHasRole(user, 'ADMIN');
   const allMainLinks = isAdmin ? adminLinks : studentLinks;
   const mainLinks = allMainLinks.slice(0, visibleNavCount);
@@ -403,10 +413,10 @@ export function AppLayout() {
             {!isAuthenticated && <Link to="/login" className="mobile-sign-in rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white sm:hidden">Đăng nhập</Link>}
             {!isAdmin && (
               <>
-              {subscription?.active && <SubscriptionBadge subscription={subscription} />}
+              {!proDays && subscription?.active && <SubscriptionBadge subscription={subscription} />}
               <Link to="/app/renewal" className="hidden h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent-orange px-3.5 text-[11px] font-extrabold text-white shadow-[0_10px_24px_rgba(248,145,21,0.24)] transition hover:-translate-y-0.5 hover:shadow-lift md:inline-flex">
                 <Crown size={15} />
-                Nâng cấp
+                {proDays ? `Pro còn ${proDays} ngày` : 'Nâng cấp'}
               </Link>
               </>
             )}
@@ -481,9 +491,9 @@ export function AppLayout() {
               {mobileLinks.map((link) => (
                 <MobileNavLink key={link.to} link={link} onClick={() => setMobileMenuOpen(false)} />
               ))}
-              {subscription?.active && (
+              {(proDays > 0 || subscription?.active) && (
                 <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-extrabold text-emerald-700">
-                  Còn {subscription.daysLeft} ngày sử dụng
+                  {proDays ? `Pro còn ${proDays} ngày` : `Còn ${subscription?.daysLeft} ngày sử dụng`}
                 </div>
               )}
               <div className="mt-2 grid grid-cols-2 gap-2 border-t border-brand-100 pt-3 sm:hidden">

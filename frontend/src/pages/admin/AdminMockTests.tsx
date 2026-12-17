@@ -5,7 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { api, unwrap } from '../../api/client';
 
-type MockSkill = 'FULL' | 'SPEAKING' | 'LISTENING' | 'GRAMMAR' | 'READING' | 'WRITING';
+import { type MockSkill, randomMockDuration } from '../../utils/mockPractice';
+import PracticePicker from './PracticePicker';
 type MockStatus = 'PUBLISHED' | 'DRAFT';
 
 type AdminMockTest = {
@@ -500,25 +501,32 @@ export function AdminMockTests() {
     setForm(emptyForm);
   }
 
-  async function saveMockTest() {
-    if (!form.title.trim() || !form.questions.trim() || !form.minutes.trim()) {
-      toast.error('Vui lòng nhập tên đề, số câu và thời gian');
-      return;
+  const [saving, setSaving] = useState(false);
+  async function saveMockTest(draft: MockForm): Promise<string> {
+    if (!draft.title.trim() || !draft.questions.trim() || !draft.minutes.trim()) {
+      return 'Vui lòng nhập tên đề, số câu và thời gian';
     }
 
+    setSaving(true);
     try {
-      const saved = form.id
-        ? await unwrap<ApiMockTest>(api.put(`/mock-tests/${form.id}`, toApiMockTest(form)))
-        : await unwrap<ApiMockTest>(api.post('/mock-tests', toApiMockTest(form)));
-      const payload = { ...fromApiMockTest(saved), featured: Boolean(saved.featured ?? form.featured) };
-      const next = form.id
-        ? items.map((item) => (item.id === form.id ? payload : item))
+      const saved = draft.id
+        ? await unwrap<ApiMockTest>(api.put(`/mock-tests/${draft.id}`, toApiMockTest(draft)))
+        : await unwrap<ApiMockTest>(api.post('/mock-tests', toApiMockTest(draft)));
+      const payload = { ...fromApiMockTest(saved), featured: Boolean(saved.featured ?? draft.featured) };
+      const next = draft.id
+        ? items.map((item) => (item.id === draft.id ? payload : item))
         : [payload, ...items];
       persist(next);
+      setQuery('');
+      setSelectedSkill('ALL');
       resetForm();
-      toast.success(form.id ? 'Đã cập nhật đề thi thử' : 'Đã tạo đề thi thử');
-    } catch {
-      toast.error('Không lưu được đề thi thử. Vui lòng thử lại.');
+      toast.success(draft.id ? 'Đã cập nhật đề thi thử' : 'Đã tạo đề thi thử');
+      return '';
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Vui lòng thử lại.';
+      return 'Không lưu được đề thi thử. ' + detail;
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -767,7 +775,14 @@ export function AdminMockTests() {
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-2">
                 <span className="text-sm font-bold text-slate-700">Kỹ năng</span>
-                <select className="input" value={form.skill} onChange={(event) => setForm((current) => ({ ...current, skill: event.target.value as MockSkill }))}>
+                <select className="input" value={form.skill} onChange={(event) => {
+                  const skill = event.target.value as MockSkill;
+                  if (form.questionData.includes('"practiceQuestionId"')) {
+                    toast.error('Hãy đổi loại đề trong mục Chọn câu từ Luyện theo part để chọn đúng câu cho kỹ năng mới.');
+                    return;
+                  }
+                  setForm(current => ({ ...current, skill }));
+                }}>
                   {Object.entries(skillLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </label>
@@ -792,8 +807,20 @@ export function AdminMockTests() {
               <textarea className="input min-h-[110px]" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} placeholder="Mô tả ngắn về bộ thi thử..." />
             </label>
 
-            <label className="space-y-2">
-              <span className="text-sm font-bold text-slate-700">Dữ liệu câu hỏi JSON</span>
+            <PracticePicker key={JSON.stringify([form.id, form.skill, Boolean(form.questionData)])} title={form.title} skill={form.skill} value={form.questionData}
+              saveLabel={form.id ? 'Cập nhật đề' : 'Tạo đề'} statusLabel={statusLabels[form.status]}
+              onApply={async (save, skill, questionData, questions, title) => {
+                const draft = {
+                  ...form, title, skill, questionData, questions,
+                  minutes: form.skill === skill && form.minutes.trim()
+                    ? form.minutes : (skill === 'FULL' ? 162 : randomMockDuration(skill)) + ' phút'
+                };
+                if (save) return saveMockTest(draft);
+                setForm(draft);
+                return '';
+              }} />
+            <details className="space-y-2">
+              <summary className="cursor-pointer text-sm font-bold text-slate-700">Dữ liệu câu hỏi JSON (nâng cao)</summary>
               <textarea
                 className="input min-h-[150px] font-mono text-xs"
                 value={form.questionData}
@@ -801,7 +828,7 @@ export function AdminMockTests() {
                 placeholder='VD: [{"prompt":"Question text","options":["A","B","C"],"answer":"A"}]'
               />
               <p className="text-xs text-slate-600">Cột CSV tương ứng là questionData. Nhập JSON mảng câu hỏi, đáp án, audioUrl/imageUrl hoặc sampleAnswer tùy kỹ năng.</p>
-            </label>
+            </details>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-2">
@@ -815,7 +842,10 @@ export function AdminMockTests() {
             </div>
 
             <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-              <button type="button" className="btn-primary justify-center" onClick={saveMockTest}>
+              <button type="button" className="btn-primary justify-center" disabled={saving} onClick={async () => {
+                const message = await saveMockTest(form);
+                if (message) toast.error(message);
+              }}>
                 {form.id ? <Save size={18} /> : <Plus size={18} />}
                 {form.id ? 'Cập nhật đề' : 'Lưu đề'}
               </button>
